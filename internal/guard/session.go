@@ -117,6 +117,23 @@ func (g Guard) Start() error {
 	return g.save(&state{Baseline: b, Rules: ReadRules(g.Root)})
 }
 
+// SeedFrom copies the starting baseline and rules from another guard session when
+// this worktree joined after SessionStart. Dirty files stay local to their own tree.
+func (g Guard) SeedFrom(other Guard) error {
+	old, err := g.load()
+	if err != nil || old != nil {
+		return err
+	}
+	src, err := other.load()
+	if err != nil || src == nil || src.Baseline == nil {
+		return err
+	}
+	return g.save(&state{
+		Baseline: &core.Baseline{GitHead: src.Baseline.GitHead},
+		Rules:    cloneRules(src.Rules),
+	})
+}
+
 // prune removes records of old sessions.
 func (g Guard) prune() {
 	files, _ := filepath.Glob(filepath.Join(filepath.Dir(g.file()), "*.json"))
@@ -178,7 +195,8 @@ func (g Guard) Stop(continuing bool) (*Verdict, error) {
 		return nil, err
 	}
 	insist := policy.Mode == ModeEnforce
-	if v.Assessment.Risk == RiskProtected && insist && policy.MaxAttempts > 0 && s.Explained != protectedList(v.Assessment) {
+	protectedStop := v.Assessment.Risk == RiskProtected && insist && policy.MaxAttempts > 0 && s.Explained != protectedList(v.Assessment)
+	if protectedStop {
 		s.Explained = protectedList(v.Assessment)
 		v.Outcome, v.SendBack = OutcomeSentBack, protectedMessage(v.Assessment)
 	} else {
@@ -198,7 +216,9 @@ func (g Guard) Stop(continuing bool) (*Verdict, error) {
 		}
 	}
 	if v.Outcome == OutcomeSentBack {
-		s.Attempts++
+		if !protectedStop {
+			s.Attempts++
+		}
 	} else {
 		s.Settled = print
 	}
@@ -296,6 +316,17 @@ func protectedList(a Assessment) string {
 func protectedMessage(a Assessment) string {
 	return "ARAH: " + protectedList(a) + ".\n\nIf the user did not ask for this, undo it. " +
 		"If the user did ask, keep it, tell them exactly what changed and why, and finish again. The user will be asked to review it."
+}
+
+func cloneRules(r Rules) Rules {
+	if len(r) == 0 {
+		return nil
+	}
+	out := Rules{}
+	for k, v := range r {
+		out[k] = v
+	}
+	return out
 }
 
 func (g Guard) record(v *Verdict) {

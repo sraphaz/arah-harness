@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/sraphaz/arah-harness/internal/kernel"
+	"github.com/sraphaz/arah-harness/internal/yamlx"
 )
 
 // Integrate registers the MCP server (and, for Claude Code, session hooks) in the
@@ -23,7 +24,9 @@ func Integrate(target, client string, o Options) ([]string, error) {
 		}); err != nil {
 			return nil, err
 		}
-		if err := mergeJSON(target, ".claude/settings.json", addClaudeHooks); err != nil {
+		if err := mergeJSON(target, ".claude/settings.json", func(m map[string]any) error {
+			return addClaudeHooks(target, m)
+		}); err != nil {
 			return nil, err
 		}
 		return []string{".mcp.json", ".claude/settings.json"}, nil
@@ -64,7 +67,7 @@ func setServer(m, server map[string]any) error {
 	return nil
 }
 
-func addClaudeHooks(m map[string]any) error {
+func addClaudeHooks(target string, m map[string]any) error {
 	hooks, err := object(m, "hooks")
 	if err != nil {
 		return err
@@ -81,7 +84,7 @@ func addClaudeHooks(m map[string]any) error {
 		}
 		timeout := 10
 		if event == "Stop" {
-			timeout = 1800 // runs the declared checks
+			timeout = stopHookTimeout(target)
 		}
 		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "arah hook", "timeout": timeout}}}
 		if matcher != "" {
@@ -90,6 +93,42 @@ func addClaudeHooks(m map[string]any) error {
 		hooks[event] = append(list, entry)
 	}
 	return nil
+}
+
+func stopHookTimeout(target string) int {
+	const (
+		defaultHookTimeout = 1800
+		defaultCheckTime   = 600
+		bufferSeconds      = 300
+	)
+	raw, err := os.ReadFile(filepath.Join(target, "arah.config.yaml"))
+	if err != nil {
+		return defaultHookTimeout
+	}
+	var cfg struct {
+		Verification struct {
+			TimeoutSeconds int `yaml:"timeout_seconds"`
+			Checks         []struct {
+				ID string `yaml:"id"`
+			} `yaml:"checks"`
+		} `yaml:"verification"`
+	}
+	if err := yamlx.Unmarshal(raw, &cfg); err != nil {
+		return defaultHookTimeout
+	}
+	perCheck := cfg.Verification.TimeoutSeconds
+	if perCheck <= 0 {
+		perCheck = defaultCheckTime
+	}
+	count := len(cfg.Verification.Checks)
+	if count < 1 {
+		count = 1
+	}
+	timeout := bufferSeconds + perCheck*count
+	if timeout < defaultHookTimeout {
+		return defaultHookTimeout
+	}
+	return timeout
 }
 
 func object(m map[string]any, key string) (map[string]any, error) {

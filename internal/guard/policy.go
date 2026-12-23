@@ -244,8 +244,16 @@ func ruleChanges(before, after Rules) []string {
 				out = append(out, ConfigFile+": "+s)
 			}
 		}
+	} else if added := after[ConfigFile]; strings.TrimSpace(added) != "" {
+		for _, s := range []string{"verification", "guard", "tests"} {
+			if section(added, s) != nil {
+				out = append(out, ConfigFile+": "+s)
+			}
+		}
 	}
 	if old, had := before[WorkflowFile]; had && normal(old) != normal(after[WorkflowFile]) {
+		out = append(out, WorkflowFile)
+	} else if !had && normal(after[WorkflowFile]) != "" {
 		out = append(out, WorkflowFile)
 	}
 	if strings.Contains(before[ClaudeFile], `"arah hook"`) &&

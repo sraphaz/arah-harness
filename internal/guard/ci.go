@@ -69,8 +69,8 @@ func CI(root, base string, approved bool) (*CIResult, error) {
 	res := &CIResult{}
 	config, ok := before[ConfigFile]
 	if !ok {
-		config = after[ConfigFile]
-		res.Notes = append(res.Notes, "the base branch has no "+ConfigFile+"; using the one in this pull request")
+		config = ""
+		res.Notes = append(res.Notes, "the base branch has no "+ConfigFile+"; using the default guard policy")
 	}
 	policy, err := ParsePolicy([]byte(config))
 	if err != nil {

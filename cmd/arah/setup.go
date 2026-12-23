@@ -112,6 +112,7 @@ func runHook(root string, in io.Reader) int {
 		ToolName  string `json:"tool_name"`
 		Active    bool   `json:"stop_hook_active"`
 		Tasks     []struct {
+			Type  string `json:"type"`
 			Agent string `json:"agent_type"`
 		} `json:"background_tasks"`
 		ToolInput struct {
@@ -133,12 +134,13 @@ func runHook(root string, in io.Reader) int {
 		_ = sessionGuard(root, h.SessionID).Start()
 	case "Stop":
 		for _, t := range h.Tasks {
-			if t.Agent != "" {
+			if t.Type == "subagent" || t.Agent != "" {
 				return 0 // subagents still work; the turn that collects them is evaluated
 			}
 		}
 		roots := []string{root}
 		if top := worktreeOf(h.Cwd); top != "" && !sameDir(top, root) {
+			_ = sessionGuard(top, h.SessionID).SeedFrom(sessionGuard(root, h.SessionID))
 			roots = append(roots, top) // a worktree created during the session
 		}
 		guardStop(roots, h.SessionID, h.Active)

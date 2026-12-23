@@ -80,6 +80,18 @@ func newRepo(t *testing.T, cfg string) *repo {
 	return r
 }
 
+func newRepoWithoutConfig(t *testing.T) *repo {
+	t.Helper()
+	r := &repo{t: t, dir: t.TempDir()}
+	r.write(".gitignore", ".arah/local/\n")
+	r.write("state", "READY")
+	r.write("src/a.go", "1")
+	r.write("src/a_test.go", "1")
+	r.git("init", "-q", "-b", "main")
+	r.commit("start")
+	return r
+}
+
 func (r *repo) stop(continuing bool) *guard.Verdict {
 	r.t.Helper()
 	v, err := r.g.Stop(continuing)
@@ -186,6 +198,25 @@ func TestProtectedChanges(t *testing.T) {
 	silent(t, r.stop(false))
 }
 
+func TestProtectedReviewDoesNotConsumeCheckRetries(t *testing.T) {
+	r := newRepo(t, config)
+	if err := os.Remove(filepath.Join(r.dir, "src", "a_test.go")); err != nil {
+		t.Fatal(err)
+	}
+	r.write("state", "broken")
+	if v := r.stop(false); v.SendBack == "" || !strings.Contains(v.SendBack, "a_test.go") {
+		t.Fatalf("protected change must be explained first: %+v", v)
+	}
+	for i := 0; i < 2; i++ {
+		if v := r.stop(true); v.SendBack == "" || !strings.Contains(v.SendBack, `"t"`) {
+			t.Fatalf("failing check retry %d missing: %+v", i, v)
+		}
+	}
+	if v := r.stop(true); v.SendBack != "" || v.Outcome != guard.OutcomeNeedsHuman {
+		t.Fatalf("check retries must end with human review: %+v", v)
+	}
+}
+
 func TestAgentCannotLoosenTheRules(t *testing.T) {
 	r := newRepo(t, config)
 	r.write("state", "broken")
@@ -277,6 +308,18 @@ func TestCI(t *testing.T) {
 	r.git("checkout", "-q", "work")
 	if got := run(r, false); got.Pass || len(got.Assessment.RuleChanges) != 0 {
 		t.Fatalf("%+v", got)
+	}
+	r = newRepoWithoutConfig(t)
+	r.git("checkout", "-qb", "install")
+	r.write("arah.config.yaml", "guard: {mode: off}\n")
+	r.write(".github/workflows/arah-guard.yml", "name: ARAH Guard\n")
+	r.commit("install")
+	got := run(r, false)
+	if got.Pass || len(got.Assessment.RuleChanges) == 0 || !strings.Contains(strings.Join(got.Problems, " "), "needs approval") {
+		t.Fatalf("new install must be protected: %+v", got)
+	}
+	if got = run(r, true); !got.Pass {
+		t.Fatalf("approval must unblock install: %+v", got)
 	}
 	if _, err := guard.CI(r.dir, "nope", false); err == nil {
 		t.Fatal("unknown base accepted")

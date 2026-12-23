@@ -7,7 +7,7 @@
 name: ARAH Guard
 
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
@@ -19,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
           fetch-depth: 0
           persist-credentials: false
 
@@ -42,6 +43,6 @@ jobs:
 
       - name: Guard
         env:
-          BASE: origin/${{ github.base_ref }}
+          BASE: origin/${{ github.event.pull_request.base.ref }}
           APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'arah-approved') }}
         run: arah guard ci -base "$BASE" --approved="$APPROVED"

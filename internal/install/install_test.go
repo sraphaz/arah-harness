@@ -141,6 +141,50 @@ func TestIntegrateMergesSettings(t *testing.T) {
 	}
 }
 
+func TestIntegrateCIUsesPullRequestTarget(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := install.Integrate(dir, "ci", opts(dir)); err != nil {
+		t.Fatal(err)
+	}
+	body := read(t, dir, ".github/workflows/arah-guard.yml")
+	for _, want := range []string{
+		"pull_request_target:",
+		"ref: refs/pull/${{ github.event.pull_request.number }}/merge",
+		"BASE: origin/${{ github.event.pull_request.base.ref }}",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("workflow missing %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestIntegrateScalesStopHookTimeout(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "arah.config.yaml", `verification:
+  timeout_seconds: 900
+  checks:
+    - {id: a, command: [git, --version]}
+    - {id: b, command: [git, --version]}
+    - {id: c, command: [git, --version]}
+`)
+	if _, err := install.Integrate(dir, "claude", opts(dir)); err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Timeout int `json:"timeout"`
+			} `json:"hooks"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal([]byte(read(t, dir, ".claude/settings.json")), &s); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Hooks["Stop"][0].Hooks[0].Timeout; got != 3000 {
+		t.Fatalf("stop timeout=%d, want 3000", got)
+	}
+}
+
 func TestRefusesSymlinks(t *testing.T) {
 	outside := t.TempDir()
 	for _, link := range []string{".github", ".agents", ".gitignore", "scripts/agents"} {
