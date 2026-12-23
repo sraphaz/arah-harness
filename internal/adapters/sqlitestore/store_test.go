@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -130,8 +131,8 @@ func TestTimelineRequiresExistingTask(t *testing.T) {
 }
 
 func TestImportPropagatesListErrors(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root ignores directory permissions")
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory permissions do not block writes for this user")
 	}
 	root := t.TempDir()
 	fs := fsstore.New(root)

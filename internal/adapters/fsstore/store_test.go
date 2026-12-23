@@ -3,6 +3,7 @@ package fsstore_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/sraphaz/arah-harness/internal/adapters/choreography"
@@ -84,8 +85,8 @@ func TestBlockPersists(t *testing.T) {
 }
 
 func TestSaveKeepsPriorBucketOnWriteFailure(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root ignores directory permissions")
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory permissions do not block writes for this user")
 	}
 	root := t.TempDir()
 	store := fsstore.New(root)
