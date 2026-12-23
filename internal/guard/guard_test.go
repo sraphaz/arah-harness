@@ -302,6 +302,20 @@ func TestCI(t *testing.T) {
 	if _, err := guard.CI(r.dir, "nope", false); err == nil {
 		t.Fatal("unknown base accepted")
 	}
+
+	r = newRepo(t, config)
+	r.write("tests/helpers.go", "1")
+	r.commit("test helper")
+	r.git("checkout", "-qb", "work")
+	_ = os.Remove(filepath.Join(r.dir, "tests", "helpers.go"))
+	r.write("src/helpers.go", "1")
+	r.commit("helper rewrite")
+	if got := run(r, false); got.Pass || len(got.Assessment.DeletedTests) != 1 {
+		t.Fatalf("deleted test must still need approval: %+v", got)
+	}
+	if got := run(r, true); !got.Pass {
+		t.Fatalf("approval should unblock the deleted test: %+v", got)
+	}
 }
 
 func TestWorktreeCreatedDuringTheSession(t *testing.T) {
@@ -323,6 +337,37 @@ func TestWorktreeCreatedDuringTheSession(t *testing.T) {
 	}
 	if v := w.stop(true); !strings.Contains(v.SendBack, "failed") {
 		t.Fatalf("%+v", v)
+	}
+}
+
+func TestWorktreeCreatedAfterMainAdvancedUsesItsOwnBase(t *testing.T) {
+	r := newRepo(t, config)
+	r.write("src/a.go", "2")
+	r.commit("main change")
+
+	dir := filepath.Join(t.TempDir(), "wt")
+	r.git("worktree", "add", "-q", "-b", "side", dir)
+	w := &repo{t: t, dir: dir, g: guard.Guard{Root: dir, Session: "s", Main: r.dir}}
+	if v := w.stop(false); v != nil {
+		t.Fatalf("main commits before the worktree existed must not count there: %+v", v)
+	}
+}
+
+func TestExistingWorktreeDoesNotInheritSessionBase(t *testing.T) {
+	r := newRepo(t, config)
+	dir := filepath.Join(t.TempDir(), "wt")
+	r.git("worktree", "add", "-q", "-b", "side", dir)
+	w := &repo{t: t, dir: dir}
+	w.write("src/a.go", "2")
+	w.commit("existing branch work")
+
+	r.g.Session = "s2"
+	if err := r.g.Start(); err != nil {
+		t.Fatal(err)
+	}
+	w.g = guard.Guard{Root: dir, Session: "s2", Main: r.dir}
+	if v := w.stop(false); v != nil {
+		t.Fatalf("pre-session worktree history must not count as new work: %+v", v)
 	}
 }
 

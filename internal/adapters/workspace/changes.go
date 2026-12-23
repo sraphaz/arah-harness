@@ -10,7 +10,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/sraphaz/arah-harness/internal/core"
 )
@@ -215,6 +217,30 @@ func (r *Repo) At(rev, rel string) (string, bool) {
 	cmd.Dir = r.Root
 	out, err := cmd.Output()
 	return string(out), err == nil
+}
+
+// WorktreeBase returns the commit and time recorded when this worktree's HEAD was
+// first attached to a commit, or zero values when that cannot be read.
+func (r *Repo) WorktreeBase() (string, time.Time) {
+	cmd := exec.Command("git", "reflog", "show", "--format=%H%x00%ct", "HEAD")
+	cmd.Dir = r.Root
+	out, err := cmd.Output()
+	if err != nil {
+		return "", time.Time{}
+	}
+	lines := bytes.Split(bytes.TrimSpace(out), []byte{'\n'})
+	if len(lines) == 0 {
+		return "", time.Time{}
+	}
+	fields := bytes.SplitN(lines[len(lines)-1], []byte{0}, 2)
+	if len(fields) != 2 {
+		return "", time.Time{}
+	}
+	sec, err := strconv.ParseInt(string(fields[1]), 10, 64)
+	if err != nil {
+		return "", time.Time{}
+	}
+	return string(fields[0]), time.Unix(sec, 0).UTC()
 }
 
 // ForkPoint returns the commit where HEAD left rev, or "" without common history.

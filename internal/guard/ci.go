@@ -49,11 +49,6 @@ func CI(root, base string, approved bool) (*CIResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	var changes []Change
-	parts := strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
-	for i := 0; i+1 < len(parts); i += 2 {
-		changes = append(changes, Change{Path: parts[i+1], Deleted: parts[i] == "D", Added: parts[i] == "A"})
-	}
 	// The rules in force are the ones at the tip of base, not at the fork point: a
 	// branch must not keep old rules after the project tightened them.
 	repo := workspace.New(root)
@@ -73,6 +68,16 @@ func CI(root, base string, approved bool) (*CIResult, error) {
 		res.Pass = true
 		res.Notes = append(res.Notes, "guard.mode is off")
 		return res, nil
+	}
+	var changes []Change
+	parts := strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
+	for i := 0; i+1 < len(parts); i += 2 {
+		p := parts[i+1]
+		changes = append(changes, Change{
+			Path:    p,
+			Deleted: parts[i] == "D",
+			Added:   parts[i] == "A" && matches(p, policy.Tests),
+		})
 	}
 	res.Assessment = policy.Assess(changes, fork, after)
 	a := res.Assessment

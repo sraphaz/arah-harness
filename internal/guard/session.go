@@ -25,9 +25,10 @@ const (
 )
 
 type state struct {
-	Baseline *core.Baseline `json:"baseline"`
-	Rules    Rules          `json:"rules"`
-	Attempts int            `json:"attempts"`
+	Baseline  *core.Baseline `json:"baseline"`
+	Rules     Rules          `json:"rules"`
+	StartedAt string         `json:"started_at,omitempty"`
+	Attempts  int            `json:"attempts"`
 	// Settled is the last set of changes with a final outcome. Unchanged work is not
 	// checked or reported again in later turns.
 	Settled string `json:"settled"`
@@ -119,7 +120,11 @@ func (g Guard) Start() error {
 	if err != nil || b == nil {
 		return err
 	}
-	return g.save(&state{Baseline: b, Rules: ReadRules(g.Root)})
+	return g.save(&state{
+		Baseline:  b,
+		Rules:     ReadRules(g.Root),
+		StartedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	})
 }
 
 // prune removes records of old sessions.
@@ -133,7 +138,8 @@ func (g Guard) prune() {
 }
 
 // inherit makes a worktree created during the session start from the commit where the
-// session began, so commits made there before the first evaluation still count.
+// worktree started, so later commits on the main tree or older branch history do not
+// look like fresh work there.
 func (g Guard) inherit(ws *workspace.Repo, s *state) error {
 	if g.Main == "" {
 		return nil
@@ -142,11 +148,19 @@ func (g Guard) inherit(ws *workspace.Repo, s *state) error {
 	if err != nil || first == nil {
 		return err
 	}
-	fork := ws.ForkPoint(first.Baseline.GitHead)
-	if fork == "" {
+	started, err := time.Parse(time.RFC3339Nano, first.StartedAt)
+	if err != nil {
 		return nil
 	}
-	s.Baseline.GitHead, s.Rules = fork, rulesAt(ws, fork)
+	info, err := os.Lstat(filepath.Join(g.Root, ".git"))
+	if err != nil || !info.Mode().IsRegular() || info.ModTime().Before(started) {
+		return nil
+	}
+	base, _ := ws.WorktreeBase()
+	if base == "" {
+		return nil
+	}
+	s.Baseline.GitHead, s.Rules = base, rulesAt(ws, base)
 	return nil
 }
 
