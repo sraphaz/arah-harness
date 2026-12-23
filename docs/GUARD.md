@@ -50,7 +50,9 @@ Sem `sensitive`, valem padrões por nome de arquivo: pagamento, login, senha, mi
 | Área sensível sem check declarado | falha até haver aprovação |
 | Área sensível com checks passando | passa, com aviso no log |
 
-O PR que instala o ARAH também conta como mudança de regra e precisa do rótulo.
+O primeiro PR, que instala o ARAH, é conferido com a configuração que ele mesmo traz, porque a branch de destino ainda não tem uma. Revise-o com atenção.
+
+**O workflow roda na versão do próprio PR**, então um PR pode trocá-lo por um que sempre passa. Para fechar essa porta, exija a sua revisão em `.github/workflows/`, `.claude/` e `arah.config.yaml` com um arquivo `CODEOWNERS` e a opção "Require review from Code Owners" na proteção da `main`.
 
 ## Está ajudando?
 
@@ -64,8 +66,9 @@ Mostra quantas vezes o ARAH agiu, por risco e resultado, e quantas falhas o agen
 
 - **Escopo:** sem tarefa declarada, o ARAH não sabe o que foi combinado. Para isso existe [`arah task`](EXECUTION_CONTROL.md).
 - **Autoria:** mudanças suas ou de outra sessão na mesma pasta contam como da sessão atual.
-- **Estado local:** um agente com shell consegue editar `.arah/local/` ou `.claude/settings.json`. O CI é a barreira de verdade.
+- **Estado local:** um agente com shell consegue editar `.arah/local/` ou `.claude/settings.json`. O CI, com a revisão obrigatória acima, é a barreira de verdade.
 - **Teste enfraquecido:** o ARAH vê teste apagado, não teste que ficou mais fraco.
 - **Aprovação:** qualquer pessoa ou agente com permissão de escrita pode pôr o rótulo.
+- **Tempo:** ao fim da sessão, todos os checks juntos têm 28 minutos. Passou disso, conta como falha.
 - **Subagentes:** enquanto um roda em segundo plano, a conferência espera o fim.
 - **Cursor:** por ora, só o CI cobre. O hook automático é do Claude Code.

@@ -161,6 +161,8 @@ func matches(file string, patterns []string) bool {
 type Change struct {
 	Path    string
 	Deleted bool
+	// Added means that the file did not exist before the work.
+	Added bool
 }
 
 // Rules maps a rule file to its content; a missing key means the file is absent.
@@ -185,10 +187,10 @@ func (p Policy) Assess(changes []Change, before, after Rules) Assessment {
 			a.Risk = r
 		}
 	}
-	present := map[string]bool{}
+	created := map[string]int{}
 	for _, c := range changes {
-		if !c.Deleted {
-			present[path.Base(c.Path)] = true
+		if c.Added {
+			created[path.Base(c.Path)]++
 		}
 	}
 	areas, checks := map[string]bool{}, map[string]bool{}
@@ -200,10 +202,14 @@ func (p Policy) Assess(changes []Change, before, after Rules) Assessment {
 		} else {
 			raise(RiskCode)
 		}
-		// A moved test still exists under the same name somewhere else.
-		if c.Deleted && !low && matches(c.Path, p.Tests) && !present[path.Base(c.Path)] {
-			a.DeletedTests = append(a.DeletedTests, c.Path)
-			raise(RiskProtected)
+		if c.Deleted && !low && matches(c.Path, p.Tests) {
+			// A moved test was created under the same name somewhere else.
+			if name := path.Base(c.Path); created[name] > 0 {
+				created[name]--
+			} else {
+				a.DeletedTests = append(a.DeletedTests, c.Path)
+				raise(RiskProtected)
+			}
 		}
 		if low {
 			continue // documentation about payments is still documentation

@@ -180,6 +180,27 @@ func TestProtectedChanges(t *testing.T) {
 	r.write("src/a.go", "9")
 	silent(t, r.stop(false)) // already explained
 
+	// Editing another test with the same name does not make the deletion a move.
+	r = newRepo(t, config)
+	r.write("src/users/index.test.ts", "1")
+	r.write("src/orders/index.test.ts", "1")
+	r.commit("tests")
+	r.g.Session = "s2"
+	if err := r.g.Start(); err != nil {
+		t.Fatal(err)
+	}
+	r.write("src/users/index.test.ts", "2")
+	_ = os.Remove(filepath.Join(r.dir, "src", "orders", "index.test.ts"))
+	r.write("state", "broken")
+	if v := r.stop(false); len(v.Assessment.DeletedTests) != 1 {
+		t.Fatalf("%+v", v.Assessment)
+	}
+	for i := 0; i < 2; i++ { // the question above did not use an attempt
+		if v := r.stop(true); !strings.Contains(v.SendBack, "failed") {
+			t.Fatalf("attempt %d: %+v", i, v)
+		}
+	}
+
 	r = newRepo(t, config) // moving a test is fine
 	_ = os.Remove(filepath.Join(r.dir, "src", "a_test.go"))
 	r.write("lib/a_test.go", "1")
@@ -280,5 +301,36 @@ func TestCI(t *testing.T) {
 	}
 	if _, err := guard.CI(r.dir, "nope", false); err == nil {
 		t.Fatal("unknown base accepted")
+	}
+}
+
+func TestWorktreeCreatedDuringTheSession(t *testing.T) {
+	r := newRepo(t, config)
+	dir := filepath.Join(t.TempDir(), "wt")
+	r.git("worktree", "add", "-q", "-b", "side", dir)
+	w := &repo{t: t, dir: dir, g: guard.Guard{Root: dir, Session: "s", Main: r.dir}}
+	if v := w.stop(false); v != nil {
+		t.Fatalf("nothing changed: %+v", v)
+	}
+	r.git("worktree", "add", "-q", "-b", "side2", dir+"2")
+	w = &repo{t: t, dir: dir + "2", g: guard.Guard{Root: dir + "2", Session: "s", Main: r.dir}}
+	w.write("src/a.go", "2")
+	w.write("state", "broken")
+	w.write("arah.config.yaml", "guard: {mode: off}\n")
+	w.commit("before the first stop")
+	if v := w.stop(false); v == nil || len(v.Assessment.RuleChanges) == 0 {
+		t.Fatalf("%+v", v)
+	}
+	if v := w.stop(true); !strings.Contains(v.SendBack, "failed") {
+		t.Fatalf("%+v", v)
+	}
+}
+
+func TestDeadlineCountsAsFailure(t *testing.T) {
+	r := newRepo(t, config)
+	r.g.Deadline = time.Now().Add(-time.Second)
+	r.write("src/a.go", "2")
+	if v := r.stop(false); !strings.Contains(v.SendBack, "timed out") {
+		t.Fatalf("%+v", v)
 	}
 }

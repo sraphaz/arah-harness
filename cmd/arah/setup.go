@@ -112,7 +112,7 @@ func runHook(root string, in io.Reader) int {
 		ToolName  string `json:"tool_name"`
 		Active    bool   `json:"stop_hook_active"`
 		Tasks     []struct {
-			Agent string `json:"agent_type"`
+			Type string `json:"type"`
 		} `json:"background_tasks"`
 		ToolInput struct {
 			FilePath     string `json:"file_path"`
@@ -133,8 +133,8 @@ func runHook(root string, in io.Reader) int {
 		_ = sessionGuard(root, h.SessionID).Start()
 	case "Stop":
 		for _, t := range h.Tasks {
-			if t.Agent != "" {
-				return 0 // subagents still work; the turn that collects them is evaluated
+			if t.Type == "subagent" || t.Type == "workflow" {
+				return 0 // agents still work; the turn that collects them is evaluated
 			}
 		}
 		roots := []string{root}

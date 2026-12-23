@@ -45,26 +45,19 @@ func CI(root, base string, approved bool) (*CIResult, error) {
 		return nil, fmt.Errorf("%w (fetch the full history: fetch-depth: 0)", err)
 	}
 	from := strings.TrimSpace(string(raw))
-	raw, err = git(root, "diff", "--no-relative", "--no-ext-diff", "--no-renames", "--name-status", "-z", from, "HEAD", "--")
+	raw, err = git(root, "diff", "--relative", "--no-ext-diff", "--no-renames", "--name-status", "-z", from, "HEAD", "--")
 	if err != nil {
 		return nil, err
 	}
 	var changes []Change
 	parts := strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
 	for i := 0; i+1 < len(parts); i += 2 {
-		changes = append(changes, Change{Path: parts[i+1], Deleted: parts[i] == "D"})
+		changes = append(changes, Change{Path: parts[i+1], Deleted: parts[i] == "D", Added: parts[i] == "A"})
 	}
 	// The rules in force are the ones at the tip of base, not at the fork point: a
 	// branch must not keep old rules after the project tightened them.
-	before, fork := Rules{}, Rules{}
-	for _, f := range RuleFiles {
-		if raw, err := git(root, "show", base+":"+f); err == nil {
-			before[f] = string(raw)
-		}
-		if raw, err := git(root, "show", from+":"+f); err == nil {
-			fork[f] = string(raw)
-		}
-	}
+	repo := workspace.New(root)
+	before, fork := rulesAt(repo, base), rulesAt(repo, from)
 	after := ReadRules(root)
 	res := &CIResult{}
 	config, ok := before[ConfigFile]
@@ -93,7 +86,7 @@ func CI(root, base string, approved bool) (*CIResult, error) {
 	if len(a.Areas) > 0 {
 		res.Notes = append(res.Notes, "sensitive area: "+strings.Join(a.Areas, ", ")+" — review with care")
 	}
-	ws := workspace.New(root).WithConfig([]byte(config))
+	ws := repo.WithConfig([]byte(config))
 	ids, err := Checks(ws, a)
 	if err != nil {
 		return nil, err

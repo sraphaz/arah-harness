@@ -1,6 +1,9 @@
 # ARAH guard — a mesma regra do modo automático, para qualquer agente ou pessoa.
 # Para valer de fato, marque "arah-guard" como check obrigatório na proteção da main.
 #
+# Um PR pode alterar este arquivo: proteja .github/workflows/ com CODEOWNERS (docs/GUARD.md
+# em github.com/sraphaz/arah-harness).
+#
 # Testes apagados ou regras do ARAH alteradas exigem o rótulo "arah-approved" no PR.
 # Quem tem permissão de escrita consegue pôr o rótulo: ele registra uma decisão, não
 # impede um agente que use a sua conta.

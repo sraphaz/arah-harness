@@ -12,6 +12,7 @@ import (
 	"github.com/sraphaz/arah-harness/internal/core"
 	"github.com/sraphaz/arah-harness/internal/envelope"
 	"github.com/sraphaz/arah-harness/internal/guard"
+	"github.com/sraphaz/arah-harness/internal/install"
 )
 
 func sessionGuard(root, session string) guard.Guard {
@@ -30,8 +31,11 @@ func sessionGuard(root, session string) guard.Guard {
 func guardStop(roots []string, session string, continuing bool) {
 	out := map[string]any{}
 	var back, notices []string
+	deadline := time.Now().Add(install.StopHookTimeout - 2*time.Minute)
 	for _, root := range roots {
-		v, err := sessionGuard(root, session).Stop(continuing)
+		g := sessionGuard(root, session)
+		g.Main, g.Deadline = roots[0], deadline
+		v, err := g.Stop(continuing)
 		switch {
 		case err != nil:
 			notices = append(notices, "ARAH guard did not run: "+err.Error())

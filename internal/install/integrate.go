@@ -8,9 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/sraphaz/arah-harness/internal/kernel"
 )
+
+// StopHookTimeout is how long Claude Code waits for the checks when the agent stops.
+const StopHookTimeout = 30 * time.Minute
 
 // Integrate registers the MCP server (and, for Claude Code, session hooks) in the
 // client's project files. Existing settings are merged, never replaced.
@@ -81,7 +85,7 @@ func addClaudeHooks(m map[string]any) error {
 		}
 		timeout := 10
 		if event == "Stop" {
-			timeout = 1800 // runs the declared checks
+			timeout = int(StopHookTimeout.Seconds())
 		}
 		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "arah hook", "timeout": timeout}}}
 		if matcher != "" {

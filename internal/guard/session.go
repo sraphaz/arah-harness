@@ -43,6 +43,11 @@ type Guard struct {
 	Session string
 	// Record appends an event to the timeline; errors never reach the agent.
 	Record func(kind string, payload map[string]any)
+	// Main is where the session started, when Root is a worktree created later.
+	Main string
+	// Deadline is when the checks must have finished; the client kills the hook later
+	// than that, and a killed hook would look like approval.
+	Deadline time.Time
 }
 
 // Verdict is the answer to "may the agent stop?".
@@ -127,6 +132,34 @@ func (g Guard) prune() {
 	}
 }
 
+// inherit makes a worktree created during the session start from the commit where the
+// session began, so commits made there before the first evaluation still count.
+func (g Guard) inherit(ws *workspace.Repo, s *state) error {
+	if g.Main == "" {
+		return nil
+	}
+	first, err := Guard{Root: g.Main, Session: g.Session}.load()
+	if err != nil || first == nil {
+		return err
+	}
+	fork := ws.ForkPoint(first.Baseline.GitHead)
+	if fork == "" {
+		return nil
+	}
+	s.Baseline.GitHead, s.Rules = fork, rulesAt(ws, fork)
+	return nil
+}
+
+func rulesAt(ws *workspace.Repo, rev string) Rules {
+	r := Rules{}
+	for _, f := range RuleFiles {
+		if text, ok := ws.At(rev, f); ok {
+			r[f] = text
+		}
+	}
+	return r
+}
+
 // Stop evaluates the work so far. continuing is true when the agent is only working
 // because a previous Stop sent it back.
 func (g Guard) Stop(continuing bool) (*Verdict, error) {
@@ -144,6 +177,9 @@ func (g Guard) Stop(continuing bool) (*Verdict, error) {
 		}
 		b.Dirty = nil
 		s = &state{Baseline: b, Rules: ReadRules(g.Root)}
+		if err := g.inherit(ws, s); err != nil {
+			return nil, err
+		}
 	}
 	// The rules in force are those from before the agent could touch them.
 	policy, err := ParsePolicy([]byte(s.Rules[ConfigFile]))
@@ -160,7 +196,13 @@ func (g Guard) Stop(continuing bool) (*Verdict, error) {
 	changes := make([]Change, 0, len(files))
 	for _, f := range files {
 		_, err := os.Lstat(filepath.Join(g.Root, filepath.FromSlash(f)))
-		changes = append(changes, Change{Path: f, Deleted: errors.Is(err, fs.ErrNotExist)})
+		c := Change{Path: f, Deleted: errors.Is(err, fs.ErrNotExist)}
+		if !c.Deleted && matches(f, policy.Tests) {
+			_, committed := ws.At(s.Baseline.GitHead, f)
+			_, dirty := s.Baseline.Dirty[f]
+			c.Added = !committed && !dirty
+		}
+		changes = append(changes, c)
 	}
 	v := &Verdict{Assessment: policy.Assess(changes, s.Rules, ReadRules(g.Root))}
 	if v.Assessment.Risk == RiskNone {
@@ -183,7 +225,7 @@ func (g Guard) Stop(continuing bool) (*Verdict, error) {
 		v.Outcome, v.SendBack = OutcomeSentBack, protectedMessage(v.Assessment)
 	} else {
 		if len(ids) > 0 {
-			if v.Receipts, err = ws.WithConfig([]byte(s.Rules[ConfigFile])).Run(ids); err != nil {
+			if v.Receipts, err = ws.WithConfig([]byte(s.Rules[ConfigFile])).WithDeadline(g.Deadline).Run(ids); err != nil {
 				return nil, err
 			}
 		}
@@ -197,10 +239,11 @@ func (g Guard) Stop(continuing bool) (*Verdict, error) {
 			s.Notice = v.Notice
 		}
 	}
-	if v.Outcome == OutcomeSentBack {
-		s.Attempts++
-	} else {
+	switch {
+	case v.Outcome != OutcomeSentBack:
 		s.Settled = print
+	case failed(v.Receipts): // the question about protected changes is not an attempt
+		s.Attempts++
 	}
 	if err := g.save(s); err != nil {
 		return nil, err
