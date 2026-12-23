@@ -127,19 +127,54 @@ function New-EcpTaskId {
     return $id
 }
 
-# Manter em sincronia com evidencePathRe em internal/core/verification.go.
-$script:EcpPathPattern = '[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)\b'
+# Manter em sincronia com internal/core/verification.go.
+$script:EcpPathPattern = '^[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)$'
+$script:EcpSpecialPathPattern = '^(?:Makefile|Dockerfile|LICENSE|\.gitignore)$'
+$script:EcpUrlPattern = '\b[a-z][a-z0-9+.-]*://[^\s)\]}>]+'
+$script:EcpLineSuffixPattern = ':\d+(?::\d+)?$'
 
-function Get-EcpPathsFromEvidence {
+function ConvertTo-EcpEvidencePathCandidate {
+    param([string]$Token)
+    if (-not $Token) { return $null }
+    $path = $Token.Trim()
+    $path = $path -replace '^[\"''`\(\[\{<]+', ''
+    $path = $path -replace '[\"''\.,;:\)\]}>]+$', ''
+    $path = $path -replace $script:EcpLineSuffixPattern, ''
+    if (-not $path -or $path.Contains('://')) { return $null }
+    $path = ($path -replace '\\', '/') -replace '^(\./)+', ''
+    if (-not ([regex]::IsMatch($path, $script:EcpPathPattern) -or [regex]::IsMatch($path, $script:EcpSpecialPathPattern))) {
+        return $null
+    }
+    $slash = $path.IndexOf('/')
+    $domainLike = $false
+    if ($slash -gt 0) {
+        $first = $path.Substring(0, $slash)
+        $domainLike = ($first.Contains('.') -and -not $first.StartsWith('.'))
+    }
+    [pscustomobject]@{
+        Path = $path
+        Bare = (-not $path.Contains('/'))
+        DomainLike = $domainLike
+    }
+}
+
+function Get-EcpPathCandidatesFromEvidence {
     param([string[]]$Evidence)
     $paths = @()
     foreach ($e in @($Evidence)) {
         if (-not $e) { continue }
-        foreach ($m in [regex]::Matches($e, $script:EcpPathPattern)) {
-            $paths += (($m.Value -replace '\\', '/') -replace '^(\./)+', '')
+        $clean = [regex]::Replace([string]$e, $script:EcpUrlPattern, ' ')
+        foreach ($token in ([regex]::Matches($clean, '\S+') | ForEach-Object { $_.Value })) {
+            $candidate = ConvertTo-EcpEvidencePathCandidate -Token $token
+            if ($candidate) { $paths += $candidate }
         }
     }
-    return @($paths | Select-Object -Unique)
+    return @($paths | Group-Object Path | ForEach-Object { $_.Group[0] })
+}
+
+function Get-EcpPathsFromEvidence {
+    param([string[]]$Evidence)
+    return @(Get-EcpPathCandidatesFromEvidence -Evidence $Evidence | ForEach-Object { $_.Path })
 }
 
 function Test-EcpPathKnown {
@@ -827,7 +862,7 @@ function Test-EcpConcreteEvidence {
         $s = [string]$e
         if ($s -match '(?i)^(analy[sz]e|análise|parecer|review only)') { continue }
         # Só caminho de arquivo é concreto; "tests pass" é afirmação, não evidência.
-        if ([regex]::IsMatch($s, $script:EcpPathPattern)) { $concrete = $true; break }
+        if ((Get-EcpPathCandidatesFromEvidence -Evidence @($s)).Count -gt 0) { $concrete = $true; break }
     }
     return $concrete
 }

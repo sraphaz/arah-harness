@@ -123,10 +123,15 @@ func Update(o Options) (*Report, error) {
 	if m := regexp.MustCompile(`(?m)^mode:\s*(\S+)`).FindSubmatch(pin); m != nil {
 		rep.Mode = string(m[1])
 	}
+	pinnedVersion := o.Version
+	if m := regexp.MustCompile(`(?m)^version:\s*(\S+)`).FindSubmatch(pin); m != nil {
+		pinnedVersion = string(m[1])
+	}
 	if err := o.kernelAndSchemas(rep); err != nil {
 		return nil, err
 	}
 	if !o.Force {
+		o.Version = pinnedVersion
 		rep.Notes = append(rep.Notes, "existing kernel files were kept; use --force to overwrite them with this version")
 	}
 	return rep, o.finish(rep)
@@ -201,6 +206,9 @@ func (o Options) finish(rep *Report) error {
 		return err
 	}
 	gi := filepath.Join(o.Target, ".gitignore")
+	if fi, err := os.Lstat(gi); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("refusing symlink destination: .gitignore")
+	}
 	raw, err := os.ReadFile(gi)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -212,11 +220,7 @@ func (o Options) finish(rep *Report) error {
 	if text != "" {
 		text = strings.TrimRight(text, "\r\n") + "\n\n"
 	}
-	if err := os.WriteFile(gi, []byte(text+ignoreBlock), 0o644); err != nil {
-		return err
-	}
-	rep.Written = append(rep.Written, ".gitignore")
-	return nil
+	return o.write(rep, ".gitignore", []byte(text+ignoreBlock), true)
 }
 
 const ignoreBlock = `# ARAH hot state (do not version)

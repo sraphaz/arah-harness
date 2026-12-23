@@ -158,6 +158,9 @@ func (r *Repo) exec(c check, timeout time.Duration) core.Receipt {
 	case ctx.Err() != nil:
 		code = exitTimeout
 		fmt.Fprintf(&buf, "\narah: timed out after %s", timeout)
+	case errors.Is(err, exec.ErrWaitDelay):
+		// The check itself exited, but a child kept the inherited pipes open.
+		code = 0
 	case errors.As(err, &exit):
 		code = exit.ExitCode()
 		if code == 0 {

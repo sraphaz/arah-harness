@@ -88,3 +88,30 @@ echo '{"total_cost_usd":0.5,"usage":{"input_tokens":1,"cache_read_input_tokens":
 		t.Log(string(log))
 	}
 }
+
+func TestScoreIgnoresAgentAddedTestMain(t *testing.T) {
+	b := &bench{data: "testdata"}
+	dir, err := b.prepare(armBaseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, "money", "agent_test.go"), []byte(`package money
+
+import (
+	"os"
+	"testing"
+)
+
+func TestMain(*testing.M) { os.Exit(0) }
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var r Result
+	if err := b.score(dir, "01-money-negative", &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Correct {
+		t.Fatal("agent-added tests must not be able to skip hidden tests")
+	}
+}

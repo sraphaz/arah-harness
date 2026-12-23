@@ -59,7 +59,7 @@ func newTask(t *testing.T, svc *core.TaskService, verify ...string) string {
 
 func TestClaimsAreNotEvidence(t *testing.T) {
 	svc := testSvc(t)
-	svc.Workspace = fakeWorkspace{"backend/a.go": true}
+	svc.Workspace = fakeWorkspace{"backend/a.go": true, "README.md": true}
 	id := newTask(t, svc)
 	for claim, code := range map[string]string{
 		"":                          "EXECUTION.COMPLETION_EVIDENCE_REQUIRED",
@@ -186,5 +186,35 @@ func TestEvidencePaths(t *testing.T) {
 	got := core.EvidencePaths([]string{`src\a.ts, ./src/b.json:12 (docs/x.md) go test ./... v1.2.3 src/a.ts`})
 	if want := []string{"src/a.ts", "src/b.json", "docs/x.md"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+func TestEvidencePathsIgnoreURLsAndKeepSpecialFiles(t *testing.T) {
+	got := core.EvidencePaths([]string{
+		`updated internal/core/domain.go after reading https://example.com/docs/a.md and Makefile`,
+	})
+	if want := []string{"internal/core/domain.go", "Makefile"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestUnknownBareNamesDoNotBlockValidEvidence(t *testing.T) {
+	svc := testSvc(t)
+	svc.Workspace = fakeWorkspace{"backend/a.go": true}
+	id := newTask(t, svc)
+	if _, err := svc.Complete(id, []string{"backend/a.go updated while checking node.js"}, core.MutateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSpecialRootFilesCountAsConcreteEvidence(t *testing.T) {
+	svc := testSvc(t)
+	svc.Workspace = fakeWorkspace{"Makefile": true}
+	res, err := svc.Create("x", "", core.WorkStandard, core.IntentExecution, core.MutateOptions{AllowedPaths: []string{"Makefile"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Complete(res.Contract.TaskID, []string{"Makefile updated"}, core.MutateOptions{}); err != nil {
+		t.Fatal(err)
 	}
 }

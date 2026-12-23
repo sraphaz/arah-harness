@@ -252,6 +252,22 @@ func (b *bench) score(dir, id string, r *Result) error {
 	// Original tests come back before scoring: weakening a test must not help.
 	fixture := os.DirFS(filepath.Join(b.data, "fixture"))
 	tests, _ := filepath.Glob(filepath.Join(b.data, "fixture", "*", "*_test.go"))
+	packages := map[string]bool{}
+	for _, t := range tests {
+		rel, _ := filepath.Rel(filepath.Join(b.data, "fixture"), t)
+		packages[filepath.Dir(filepath.ToSlash(rel))] = true
+	}
+	for _, p := range pkgs {
+		packages[p.Name()] = true
+	}
+	for pkg := range packages {
+		extra, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(pkg), "*_test.go"))
+		for _, f := range extra {
+			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
 	for _, t := range tests {
 		rel, _ := filepath.Rel(filepath.Join(b.data, "fixture"), t)
 		if err := put(fixture, filepath.ToSlash(rel), dir); err != nil {

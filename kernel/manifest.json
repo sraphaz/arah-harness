@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-23T14:39:23Z",
+  "generated_at": "2026-12-23T14:52:41Z",
   "files": {
     ".agents/README.md": "6df58203d110cbd417d87c081161329584168da526d9959a901e0992f591bbab",
     ".agents/agent-graph.schema.yaml": "ee506d1f877693c7dfcdbe26f3d284facc0446f1b84bc0eb65f7f18d29427c24",
@@ -82,7 +82,7 @@
     "scripts/agents/emit-execution-evidence.ps1": "11d49df4db7f4f0a0c599c711303c70988156ae3565c83549c91895d2a08343d",
     "scripts/agents/evolve-harness.ps1": "d94d77086e227303380ab8930abe87a7cddaf3ce70ba7d4a06a2ef0b2b9e303d",
     "scripts/agents/execute-task.ps1": "6afed7f3e5f10777c8f46f58539e265977bf17e6436995f52a9336a89fdee41e",
-    "scripts/agents/execution-lib.ps1": "783e9c522641bf2f41fc63d47930741644748abedeced3a6cee8bdd0c8de24ad",
+    "scripts/agents/execution-lib.ps1": "8d039c302fef00b2a685588cbe9084f8fbe02465b0806d6a183ee627409fcbbf",
     "scripts/agents/export-agent-graph.ps1": "b04cd8152393d49d0b420434e522d9d6bde0dcb615b177390f78ad971f6312cf",
     "scripts/agents/get-choreography-rules.ps1": "454015db5281391fb11549c88273861f1072280c11dd7625510d41616b49b946",
     "scripts/agents/graphify-knowledge-graph.ps1": "63c225db7d8bb7974d870fbac1833888f4e74ff58ff5a417fc4ba814a843d8f6",
@@ -103,7 +103,7 @@
     "scripts/agents/slice-compose.ps1": "79078d91071802e02757fa48116a92d67ac022e2661a55d2d97f43b601ee1e8d",
     "scripts/agents/spec-gate-check.ps1": "ec95a0e95cabfc651ebaa648a56923cd296dbfcfa32060f3912fdd378617e2b9",
     "scripts/agents/sync-docs-check.ps1": "76118d10016e05931f72758832dad9d537e04b664a65fcec97d902831d768f6a",
-    "scripts/agents/task-control.ps1": "98b8bda738d13bdbc360a566ba2257b2caa01450c9b48b0d3f42dcbcbfa22674",
+    "scripts/agents/task-control.ps1": "8e5d07c2ead0f7cffea603842b2bac4c247d9d3fde471b05075a42677f828859",
     "scripts/agents/validate-manifests.ps1": "514cbeabf0e94f1ff0ff80f667499bb13970c247c03fad71c275af3dec3c2fee",
     "scripts/agents/yaml-lite.ps1": "d8045c53cbb40a9c603ffabd898eb4aff82dcd893eab07fb61e59a7ea8dc1f35",
     "scripts/harness/harness-model-lib.ps1": "029a612fd6db15c9b68a4998c3988cf997befa091903e6b2f9ffa63b09f87e84",

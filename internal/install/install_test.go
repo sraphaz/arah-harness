@@ -93,6 +93,22 @@ func TestUpdatePreservesProject(t *testing.T) {
 	}
 }
 
+func TestUpdateWithoutForceKeepsPinnedVersion(t *testing.T) {
+	dir := t.TempDir()
+	o := opts(dir)
+	if _, err := install.Install(o); err != nil {
+		t.Fatal(err)
+	}
+	u := opts(dir)
+	u.Version = "10.0.0"
+	if _, err := install.Update(u); err != nil {
+		t.Fatal(err)
+	}
+	if pin := read(t, dir, ".arah-version"); !strings.Contains(pin, "version: 9.9.9") {
+		t.Fatal(pin)
+	}
+}
+
 func TestRefusesHarnessRepoAndBadName(t *testing.T) {
 	o := opts(t.TempDir())
 	o.Name = "a\"\nharness: x"
@@ -130,5 +146,23 @@ func TestIntegrateMergesSettings(t *testing.T) {
 	write(t, dir, ".cursor/mcp.json", "{broken")
 	if _, err := install.Integrate(dir, "cursor"); err == nil || read(t, dir, ".cursor/mcp.json") != "{broken" {
 		t.Fatal("invalid JSON must be left unchanged")
+	}
+}
+
+func TestInstallRefusesSymlinkedGitignore(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink permissions vary on Windows")
+	}
+	dir := t.TempDir()
+	target := filepath.Join(dir, "outside.gitignore")
+	write(t, dir, "outside.gitignore", "outside")
+	if err := os.Symlink(target, filepath.Join(dir, ".gitignore")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := install.Install(opts(dir)); err == nil || !strings.Contains(err.Error(), "refusing symlink destination: .gitignore") {
+		t.Fatalf("got %v", err)
+	}
+	if got := read(t, dir, "outside.gitignore"); got != "outside" {
+		t.Fatal(got)
 	}
 }

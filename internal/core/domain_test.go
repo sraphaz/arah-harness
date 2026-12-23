@@ -77,4 +77,7 @@ func TestHasConcreteEvidence(t *testing.T) {
 	if !c.HasConcreteEvidence([]string{"docs/adr/002.md updated"}) {
 		t.Fatal("path should pass")
 	}
+	if !c.HasConcreteEvidence([]string{"Makefile updated"}) {
+		t.Fatal("special root file should pass")
+	}
 }

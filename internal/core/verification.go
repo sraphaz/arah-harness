@@ -65,21 +65,67 @@ func (c *Contract) EvidenceLevel() string {
 	return EvidenceNone
 }
 
-// Keep the extension list in sync with $EcpPathPattern in scripts/agents/execution-lib.ps1.
-var evidencePathRe = regexp.MustCompile(`[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)\b`)
+// Keep the extension list and special names in sync with scripts/agents/execution-lib.ps1.
+var (
+	evidenceURLRe        = regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^\s)\]}>]+`)
+	evidenceTokenRe      = regexp.MustCompile(`[^\s]+`)
+	evidenceLineSuffixRe = regexp.MustCompile(`:\d+(?::\d+)?$`)
+	evidencePathRe       = regexp.MustCompile(`^[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)$`)
+	evidenceSpecialRe    = regexp.MustCompile(`^(?:Makefile|Dockerfile|LICENSE|\.gitignore)$`)
+)
+
+type evidencePathCandidate struct {
+	Path       string
+	Bare       bool
+	DomainLike bool
+}
+
+func evidencePathCandidates(evidence []string) []evidencePathCandidate {
+	var out []evidencePathCandidate
+	seen := map[string]bool{}
+	for _, e := range evidence {
+		cleaned := evidenceURLRe.ReplaceAllString(e, " ")
+		for _, token := range evidenceTokenRe.FindAllString(cleaned, -1) {
+			p, ok := normalizeEvidencePathToken(token)
+			if !ok || seen[p] {
+				continue
+			}
+			seen[p] = true
+			out = append(out, evidencePathCandidate{
+				Path:       p,
+				Bare:       !strings.Contains(p, "/"),
+				DomainLike: evidencePathLooksLikeDomain(p),
+			})
+		}
+	}
+	return out
+}
+
+func normalizeEvidencePathToken(token string) (string, bool) {
+	token = strings.TrimSpace(token)
+	token = strings.TrimLeft(token, `"'([{<`)
+	token = strings.TrimRight(token, `"'.,;:)]}>`)
+	token = evidenceLineSuffixRe.ReplaceAllString(token, "")
+	if token == "" || strings.Contains(token, "://") {
+		return "", false
+	}
+	p := path.Clean(strings.ReplaceAll(token, "\\", "/"))
+	if p == "." || (!evidencePathRe.MatchString(p) && !evidenceSpecialRe.MatchString(p)) {
+		return "", false
+	}
+	return p, true
+}
+
+func evidencePathLooksLikeDomain(p string) bool {
+	seg, _, ok := strings.Cut(p, "/")
+	return ok && strings.Contains(seg, ".") && !strings.HasPrefix(seg, ".")
+}
 
 // EvidencePaths extracts repository-looking file paths from free-form evidence.
 func EvidencePaths(evidence []string) []string {
 	var out []string
-	seen := map[string]bool{}
-	for _, e := range evidence {
-		for _, m := range evidencePathRe.FindAllString(e, -1) {
-			p := path.Clean(strings.ReplaceAll(m, "\\", "/"))
-			if !seen[p] {
-				seen[p] = true
-				out = append(out, p)
-			}
-		}
+	for _, c := range evidencePathCandidates(evidence) {
+		out = append(out, c.Path)
 	}
 	return out
 }
@@ -151,12 +197,34 @@ func (c *Contract) checkEvidence(evidence []string, ws Workspace, checksPending 
 	if c.IntentType != IntentExecution {
 		return nil
 	}
-	var outside, unknown []string
-	for _, p := range EvidencePaths(evidence) {
+	var outside, unknown, valid []string
+	var deferred []evidencePathCandidate
+	for _, candidate := range evidencePathCandidates(evidence) {
+		p := candidate.Path
+		if candidate.Bare || candidate.DomainLike {
+			if ws == nil || !ws.PathKnown(p) {
+				deferred = append(deferred, candidate)
+				continue
+			}
+		}
 		if !PathInScope(p, c.Scope.AllowedPaths, c.Scope.ForbiddenPaths) {
 			outside = append(outside, p)
 		} else if ws != nil && !ws.PathKnown(p) {
 			unknown = append(unknown, p)
+		} else {
+			valid = append(valid, p)
+		}
+	}
+	if len(valid) == 0 && len(outside) == 0 {
+		for _, candidate := range deferred {
+			p := candidate.Path
+			if !PathInScope(p, c.Scope.AllowedPaths, c.Scope.ForbiddenPaths) {
+				outside = append(outside, p)
+			} else if ws != nil {
+				unknown = append(unknown, p)
+			} else {
+				valid = append(valid, p)
+			}
 		}
 	}
 	if len(outside) > 0 {

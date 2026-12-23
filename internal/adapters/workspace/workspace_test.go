@@ -22,6 +22,19 @@ func TestMain(m *testing.M) {
 		os.Exit(3)
 	case "hang":
 		time.Sleep(time.Minute)
+	case "waitdelay":
+		cmd := exec.Command(os.Args[0], "-test.run=TestMain")
+		cmd.Env = append(os.Environ(), "ARAH_CHECK=waitdelay-child")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Start(); err != nil {
+			os.Stderr.WriteString(err.Error())
+			os.Exit(1)
+		}
+		os.Stdout.WriteString("ok")
+		os.Exit(0)
+	case "waitdelay-child":
+		time.Sleep(10 * time.Second)
+		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
@@ -75,6 +88,14 @@ func TestTimeoutAndMissingCommandFail(t *testing.T) {
 	}
 	got, err = repo(t, "verification:\n  checks:\n    - {id: a, command: [arah-no-such-command]}\n").Run([]string{"a"})
 	if err != nil || got[0].Passed() {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestWaitDelayAfterSuccessfulExitStillPasses(t *testing.T) {
+	t.Setenv("ARAH_CHECK", "waitdelay")
+	got, err := repo(t, "verification:\n  checks:\n    - {id: a, command: [EXE]}\n").Run([]string{"a"})
+	if err != nil || len(got) != 1 || !got[0].Passed() {
 		t.Fatalf("%+v %v", got, err)
 	}
 }

@@ -107,14 +107,32 @@ switch ($Action) {
             Write-Error 'verification_requires_arah_cli: this task has declared checks; run "arah task complete" (Go CLI)' -ErrorAction Continue
             exit 1
         }
-        # Extract paths before validation so scope checks see proposed changes
-        $extracted = @(Get-EcpPathsFromEvidence -Evidence $ev)
+        # Extract paths before validation so scope checks see proposed changes.
+        $candidates = @(Get-EcpPathCandidatesFromEvidence -Evidence $ev)
+        $extracted = @()
         if ($c.intent_type -eq 'execution') {
-            $unknown = @($extracted | Where-Object { -not (Test-EcpPathKnown -RepoRoot $RepoRoot -FilePath $_) })
+            $unknown = @()
+            $ambiguousUnknown = @()
+            foreach ($candidate in $candidates) {
+                if (Test-EcpPathKnown -RepoRoot $RepoRoot -FilePath $candidate.Path) {
+                    $extracted += $candidate.Path
+                    continue
+                }
+                if ($candidate.Bare -or $candidate.DomainLike) {
+                    $ambiguousUnknown += $candidate.Path
+                    continue
+                }
+                $unknown += $candidate.Path
+            }
+            if ($extracted.Count -eq 0 -and $ambiguousUnknown.Count -gt 0) {
+                $unknown += $ambiguousUnknown
+            }
             if ($unknown.Count -gt 0) {
                 Write-Error "evidence_path_not_found: $($unknown -join ', ')" -ErrorAction Continue
                 exit 1
             }
+        } else {
+            $extracted = @($candidates | ForEach-Object { $_.Path })
         }
         $validator = Join-Path $RepoRoot 'scripts/harness/validate-execution-contract.ps1'
         & $validator -ContractPath $pack.path -RepoRoot $RepoRoot `
