@@ -66,8 +66,41 @@ Parecer: [`consultation-result.schema.yaml`](../schemas/arah-harness/consultatio
 
 ## Evidência e bloqueio
 
-- `intent_type: execution` + `done` ⇒ evidência concreta (arquivo/comando/teste/artefato). Análise sozinha **não** fecha.
+- `intent_type: execution` + `done` ⇒ a evidência cita ao menos um **arquivo real**, ou a tarefa passa por um check declarado. Frases como "tests pass" são afirmação, não evidência.
+- Arquivos citados precisam existir (ou ter existido no git, no caso de remoção) e estar dentro de `allowed_paths`.
 - `blocked` ⇒ `blocking_reason` específico (uma dependência ou decisão humana).
+
+### Checks e recibos
+
+Um humano declara os comandos em `arah.config.yaml`. O agente só cita o `id`:
+
+```yaml
+verification:
+  required: [test]          # exigido em toda tarefa de execução
+  timeout_seconds: 600
+  checks:
+    - id: test
+      command: ["go", "test", "./..."]   # lista de argumentos, sem shell
+```
+
+`arah task complete` executa os checks. Se algum falha, a tarefa continua em `executing`
+e a timeline recebe `task.verification_failed`. Se todos passam, o contrato guarda um
+**recibo** por check: comando, exit code, SHA-256 da saída, duração e commit.
+
+| `evidence_level` | Significado |
+|---|---|
+| `declared` | O agente citou arquivos reais, no escopo. Nenhum comando foi executado pelo ARAH. |
+| `verified` | O próprio ARAH executou os checks e todos passaram. |
+
+**O que o recibo não garante.** O estado fica em `.arah/local/`, um diretório local que
+um agente com acesso ao disco consegue editar, assim como o `arah.config.yaml`. Por isso:
+
+- `arah evidence verify -task-id …` executa os checks de novo e compara;
+- o CI continua sendo a prova independente;
+- mudanças em `verification` devem ser revisadas no PR.
+
+O CLI PowerShell aplica as mesmas regras de caminho e escopo, mas não executa checks:
+ele recusa concluir tarefas que os exigem e aponta para o CLI Go.
 
 ## Limites
 
@@ -75,7 +108,17 @@ Configuráveis em `arah.config.yaml` → `execution_control.limits`. Ao atingir 
 
 ## CLI
 
+```bash
+# CLI Go
+arah task create -objective "…" -area backend -paths "src/**" -verify test
+arah task complete -task-id task-… -evidence "src/x.ts updated"
+arah evidence verify -task-id task-…
+```
+
+`-paths` substitui o escopo padrão da área. Use quando o projeto não segue pastas como `backend/`.
+
 ```powershell
+# CLI PowerShell
 arah task create -Objective "…" -Area backend -Class standard
 arah task status -TaskId task-…
 arah task validate -TaskId task-…
@@ -128,6 +171,10 @@ Detalhes: [SLICE_COMPOSE.md](SLICE_COMPOSE.md).
 |---------|----------------|
 | `exactly_one_primary_executor_required` | regra sem executor elegível |
 | `consultant_to_consultant_handoff_forbidden` | consultor tentou acionar outro consultor |
-| `completion_evidence_required` | tentou `done` só com análise |
+| `completion_evidence_required` | tentou `done` sem citar arquivo e sem check |
+| `EVIDENCE_PATH_NOT_FOUND` | a evidência cita arquivo que não existe |
+| `PATH_OUT_OF_SCOPE` | arquivo fora do escopo: recrie com `-paths` ou bloqueie |
+| `VERIFICATION_FAILED` | um check falhou; veja `output_tail` |
+| `verification_requires_arah_cli` | tarefa com checks: conclua pelo CLI Go |
 | `invalid_state_transition` | ex.: executing → routed |
 | `consultation_limit_exceeded` | prosseguir ou `task block` |

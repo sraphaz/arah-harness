@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -87,10 +88,10 @@ func (b *Builder) Build(opts ...BuildOptions) (*Graph, error) {
 			continue
 		}
 		var doc struct {
-			ID      string   `yaml:"id"`
-			Title   string   `yaml:"title"`
-			Covers  []string `yaml:"covers"`
-			Status  string   `yaml:"status"`
+			ID     string   `yaml:"id"`
+			Title  string   `yaml:"title"`
+			Covers []string `yaml:"covers"`
+			Status string   `yaml:"status"`
 		}
 		if yaml.Unmarshal(raw, &doc) != nil || doc.ID == "" {
 			continue
@@ -151,6 +152,11 @@ func (b *Builder) Build(opts ...BuildOptions) (*Graph, error) {
 				eid := "evidence:" + stableID(ev)
 				add(Node{ID: eid, Type: "evidence", Label: ev})
 				link(tid, eid, "evidenced_by")
+			}
+			for _, r := range c.Receipts {
+				rid := "receipt:" + c.TaskID + ":" + r.ID
+				add(Node{ID: rid, Type: "receipt", Label: r.Command + " → exit " + strconv.Itoa(r.ExitCode)})
+				link(tid, rid, "verified_by")
 			}
 			for _, f := range c.Result.ChangedFiles {
 				pid := "path:" + f

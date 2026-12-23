@@ -100,8 +100,22 @@ switch ($Action) {
             Write-Error "terminal_state_immutable:$($c.state)"
             exit 1
         }
+        # Checks declarados geram recibos, e só o CLI Go os executa.
+        if ($c.intent_type -eq 'execution' -and
+            (@($c.execution.verification_commands | Where-Object { $_ }).Count -gt 0 -or
+             (Test-EcpVerificationRequired -RepoRoot $RepoRoot))) {
+            Write-Error 'verification_requires_arah_cli: this task has declared checks; run "arah task complete" (Go CLI)' -ErrorAction Continue
+            exit 1
+        }
         # Extract paths before validation so scope checks see proposed changes
         $extracted = @(Get-EcpPathsFromEvidence -Evidence $ev)
+        if ($c.intent_type -eq 'execution') {
+            $unknown = @($extracted | Where-Object { -not (Test-EcpPathKnown -RepoRoot $RepoRoot -FilePath $_) })
+            if ($unknown.Count -gt 0) {
+                Write-Error "evidence_path_not_found: $($unknown -join ', ')" -ErrorAction Continue
+                exit 1
+            }
+        }
         $validator = Join-Path $RepoRoot 'scripts/harness/validate-execution-contract.ps1'
         & $validator -ContractPath $pack.path -RepoRoot $RepoRoot `
             -ProposedState done -ProposedEvidence $ev -ProposedChangedFiles $extracted

@@ -130,6 +130,9 @@ func TestTimelineRequiresExistingTask(t *testing.T) {
 }
 
 func TestImportPropagatesListErrors(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
 	root := t.TempDir()
 	fs := fsstore.New(root)
 	seed := &core.Contract{
@@ -434,4 +437,3 @@ func assertDomainCode(t *testing.T, err error, code string) {
 		t.Fatalf("want %s, got %#v", code, err)
 	}
 }
-

@@ -84,6 +84,9 @@ func TestBlockPersists(t *testing.T) {
 }
 
 func TestSaveKeepsPriorBucketOnWriteFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
 	root := t.TempDir()
 	store := fsstore.New(root)
 	c := &core.Contract{

@@ -142,6 +142,8 @@ jobs:
             echo "building $out"
             CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
               go build -trimpath -ldflags='-s -w' -o "$out" ./cmd/arah
+            # Nome estável para releases/latest/download/
+            cp "$out" "dist/arah-${GOOS}-${GOARCH}${ext}"
           done
           ls -la dist/
 
@@ -185,7 +187,7 @@ jobs:
         if: env.DRY_RUN != 'true'
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: dist/arah-v*
+          subject-path: dist/arah-*
 
       - name: Upload assets to Release
         if: env.DRY_RUN != 'true'

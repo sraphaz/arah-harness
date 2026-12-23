@@ -69,6 +69,7 @@ properties:
         type: array
         items: { type: string }
       verification_commands:
+        description: Check ids declared in arah.config.yaml (verification.checks).
         type: array
         items: { type: string }
       completion_evidence:
@@ -102,6 +103,21 @@ properties:
         items: { type: string }
       blocking_reason:
         type: ["string", "null"]
+  receipts:
+    description: Written by arah-core after it ran a declared check. Never supplied by an agent.
+    type: array
+    items:
+      type: object
+      required: [id, command, exit_code, output_sha256, started_at]
+      properties:
+        id: { type: string }
+        command: { type: string }
+        exit_code: { type: integer }
+        output_sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        duration_ms: { type: integer, minimum: 0 }
+        started_at: { type: string }
+        git_head: { type: string }
+        git_dirty: { type: boolean }
   history:
     type: array
     items:

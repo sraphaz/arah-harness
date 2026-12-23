@@ -1,2 +1,8 @@
 # Ensure PowerShell 5.1 on Windows reads UTF-8 scripts correctly
 *.ps1 text eol=crlf working-tree-encoding=UTF-8
+
+# kernel/ é gerado por `arah kernel sync` a partir das fontes na raiz.
+kernel/** linguist-generated=true
+internal/kernel/payload/** binary
+docs/design/** linguist-documentation
+docs/_meta/*.generated.* linguist-generated=true

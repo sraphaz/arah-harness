@@ -87,22 +87,24 @@ func IsTerminal(s State) bool {
 
 // Contract is the Execution Control work instance.
 type Contract struct {
-	Version          string            `yaml:"version" json:"version"`
-	TaskID           string            `yaml:"task_id" json:"task_id"`
-	Objective        string            `yaml:"objective" json:"objective"`
-	WorkClass        WorkClass         `yaml:"work_class" json:"work_class"`
-	IntentType       IntentType        `yaml:"intent_type" json:"intent_type"`
-	State            State             `yaml:"state" json:"state"`
-	PrimaryExecutor  string            `yaml:"primary_executor" json:"primary_executor"`
-	ChoreographyRule string            `yaml:"choreography_rule,omitempty" json:"choreography_rule,omitempty"`
-	Participants     Participants      `yaml:"participants" json:"participants"`
-	Scope            Scope             `yaml:"scope" json:"scope"`
-	Execution        Execution         `yaml:"execution" json:"execution"`
-	Limits           Limits            `yaml:"limits" json:"limits"`
-	Counters         Counters          `yaml:"counters" json:"counters"`
-	Policy           map[string]any    `yaml:"policy" json:"policy"`
-	Result           Result            `yaml:"result" json:"result"`
-	History          []HistoryEntry    `yaml:"history" json:"history"`
+	Version          string         `yaml:"version" json:"version"`
+	TaskID           string         `yaml:"task_id" json:"task_id"`
+	Objective        string         `yaml:"objective" json:"objective"`
+	WorkClass        WorkClass      `yaml:"work_class" json:"work_class"`
+	IntentType       IntentType     `yaml:"intent_type" json:"intent_type"`
+	State            State          `yaml:"state" json:"state"`
+	PrimaryExecutor  string         `yaml:"primary_executor" json:"primary_executor"`
+	ChoreographyRule string         `yaml:"choreography_rule,omitempty" json:"choreography_rule,omitempty"`
+	Participants     Participants   `yaml:"participants" json:"participants"`
+	Scope            Scope          `yaml:"scope" json:"scope"`
+	Execution        Execution      `yaml:"execution" json:"execution"`
+	Limits           Limits         `yaml:"limits" json:"limits"`
+	Counters         Counters       `yaml:"counters" json:"counters"`
+	Policy           map[string]any `yaml:"policy" json:"policy"`
+	Result           Result         `yaml:"result" json:"result"`
+	History          []HistoryEntry `yaml:"history" json:"history"`
+	// Receipts is last on purpose: older PowerShell readers ignore trailing sections.
+	Receipts []Receipt `yaml:"receipts,omitempty" json:"receipts,omitempty"`
 }
 
 // Participants lists non-primary collaborators on a contract.
@@ -120,6 +122,7 @@ type Scope struct {
 }
 
 // Execution holds expected outputs, verification commands, and completion evidence.
+// VerificationCommands stores check ids declared in arah.config.yaml, never shell strings.
 type Execution struct {
 	ExpectedOutputs      []string `yaml:"expected_outputs" json:"expected_outputs"`
 	VerificationCommands []string `yaml:"verification_commands" json:"verification_commands"`
@@ -280,10 +283,11 @@ func (c *Contract) Transition(to State, note string) error {
 	return nil
 }
 
-var concreteEvidenceRe = regexp.MustCompile(`(?i)(updated|created|removed|deleted|wrote|patched|test(s)?\s+(pass|ok|green)|executed|file:|path:|\.(ts|tsx|js|go|ps1|yaml|yml|md)\b)`)
 var analysisOnlyRe = regexp.MustCompile(`(?i)^(analy[sz]e|análise|parecer|review only)`)
 
 // HasConcreteEvidence reports whether evidence is concrete enough for the intent type.
+// Execution needs a file path or a passing receipt: words like "tests pass" are a claim,
+// not evidence.
 func (c *Contract) HasConcreteEvidence(extra []string) bool {
 	all := append([]string{}, extra...)
 	all = append(all, c.Execution.CompletionEvidence...)
@@ -293,7 +297,9 @@ func (c *Contract) HasConcreteEvidence(extra []string) bool {
 	if c.IntentType != IntentExecution {
 		return len(filterNonEmpty(all)) > 0
 	}
-	concrete := false
+	if c.EvidenceLevel() == EvidenceVerified {
+		return true
+	}
 	for _, e := range all {
 		s := strings.TrimSpace(e)
 		if s == "" {
@@ -302,12 +308,11 @@ func (c *Contract) HasConcreteEvidence(extra []string) bool {
 		if analysisOnlyRe.MatchString(s) {
 			continue
 		}
-		if concreteEvidenceRe.MatchString(s) || strings.ContainsAny(s, "/\\.") {
-			concrete = true
-			break
+		if len(EvidencePaths([]string{s})) > 0 {
+			return true
 		}
 	}
-	return concrete
+	return false
 }
 
 func filterNonEmpty(in []string) []string {
@@ -340,18 +345,8 @@ func (c *Contract) Complete(evidence []string) error {
 			fmt.Sprintf("task is terminal (%s)", c.State),
 			map[string]any{"task_id": c.TaskID})
 	}
-	if len(filterNonEmpty(evidence)) == 0 {
-		return errf("EXECUTION.COMPLETION_EVIDENCE_REQUIRED",
-			"A tarefa não pode ser concluída sem evidência.",
-			map[string]any{"task_id": c.TaskID},
-			"Informe arquivos alterados",
-			"Registre os testes executados")
-	}
-	if !c.HasConcreteEvidence(evidence) {
-		return errf("EXECUTION.COMPLETION_EVIDENCE_REQUIRED",
-			"evidence is not concrete enough for intent_type=execution",
-			map[string]any{"task_id": c.TaskID},
-			"Include file paths or test results")
+	if err := c.checkEvidence(evidence, nil, false); err != nil {
+		return err
 	}
 	if c.State == StateExecuting {
 		if err := c.Transition(StateVerifying, "verification started"); err != nil {

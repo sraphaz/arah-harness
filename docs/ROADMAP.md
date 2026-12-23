@@ -7,7 +7,15 @@
 - Estado quente × frio; arquivo-por-evento; capabilities.yaml
 - Site / Live Console em andamento (`docs/backlog/`)
 
-## Now · v0.5 — Runtime Cohesion
+## Now · v0.6 — Evidência verificável, Go primeiro
+
+- **Done** checks declarados, recibos e `evidence_level` ([ADR-005](adr/005-verifiable-evidence.md))
+- **Done** `arah install` / `update` / `integrate` em Go; hooks do Claude Code sem PowerShell
+- **Done** benchmark com e sem ARAH (tarefas e runner)
+- **Next** publicar o primeiro resultado do benchmark, incluindo as falhas
+- **Next** portar `domain sync`, `discover` e os hooks do Cursor para Go
+
+## Shipped · v0.5 — Runtime Cohesion
 
 **Norte da minor:** coesão do runtime, não mais features agentic.  
 ADR: [`docs/adr/002-runtime-cohesion-0.5.md`](adr/002-runtime-cohesion-0.5.md) ·  
@@ -32,7 +40,7 @@ Spec: `arah-runtime-cohesion` (**AC-10 covered**)
 
 - Context budget medido (`arah economy context-compare`)
 - OTel adapter opcional; `arahd` (H-08)
-- PS strangulation restante (`install` / `update` / organism writes)
+- PS strangulation restante (organism writes)
 
 ## Later · v0.5.x → v1.0
 

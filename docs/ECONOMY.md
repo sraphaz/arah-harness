@@ -83,6 +83,11 @@ MCP: `arah_get_task_context` com `budget`.
 Proxy de tokens: `chars/4` (determinístico). Comparativo before/after em
 `docs/_meta/runs/context-budget/summary.json`.
 
+**Como ler o número.** O "before" soma AGENTS.md, EXECUTION_CONTROL.md, contrato e
+briefing; o "after" é só o contexto da tarefa. Ele mede o tamanho do que o ARAH envia,
+não a economia de uma sessão real nem a qualidade do resultado. Para isso existe o
+[benchmark com e sem ARAH](../benchmarks/README.md).
+
 ## O que não fazer
 
 - Chat entre agentes sobre métricas a cada turn

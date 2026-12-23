@@ -22,6 +22,22 @@ function Invoke-Task {
     return [int]$LASTEXITCODE
 }
 
+# Evidência precisa citar arquivos reais: cria os que os cenários usam e remove no fim.
+$FixtureTop = @()
+foreach ($rel in @('backend/main.go', 'backend/x.go', 'src/api/contract.ts', 'docs/README.md')) {
+    $full = Join-Path $Root $rel
+    if (Test-Path -LiteralPath $full) { continue }
+    $top = Join-Path $Root ($rel -split '/')[0]
+    if (Test-Path -LiteralPath $top) {
+        if ($FixtureTop -notcontains $top) { $FixtureTop += $full }
+    } else { $FixtureTop += $top }
+    New-Item -ItemType Directory -Path (Split-Path $full -Parent) -Force | Out-Null
+    Set-Content -LiteralPath $full -Value 'fixture' -Encoding UTF8
+}
+function Remove-Fixtures {
+    foreach ($p in $script:FixtureTop) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 Write-Host "=== Execution Control tests → $Root ==="
 . (Join-Path $Agents 'execution-lib.ps1')
 Ensure-EcpLedgerDirs -RepoRoot $Root | Out-Null
@@ -93,6 +109,21 @@ $r = & $Pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Agents 'execut
 $tid5 = ($r | ConvertFrom-Json).task_id
 $code = Invoke-Task @{ Action = 'complete'; TaskId = $tid5; Evidence = 'análise realizada; parecer completo'; RepoRoot = $Root }
 Assert-True ($code -ne 0) 'completion_evidence_required for analysis-only'
+
+foreach ($claim in @('Pronto.', 'tests pass', 'backend/nao-existe.go updated')) {
+    $code = Invoke-Task @{ Action = 'complete'; TaskId = $tid5; Evidence = $claim; RepoRoot = $Root }
+    Assert-True ($code -ne 0) "claim rejected: $claim"
+}
+$st5 = Read-EcpContract -Path (Find-EcpContractPath -RepoRoot $Root -TaskId $tid5)
+$st5.execution.verification_commands = @('test')
+$st5.receipts_raw = @('    - id: old', '      exit_code: 0')
+Save-EcpContract -RepoRoot $Root -Contract $st5 | Out-Null
+$code = Invoke-Task @{ Action = 'complete'; TaskId = $tid5; Evidence = 'backend/main.go updated'; RepoRoot = $Root }
+Assert-True ($code -ne 0) 'declared checks need the Go CLI'
+$st5 = Read-EcpContract -Path (Find-EcpContractPath -RepoRoot $Root -TaskId $tid5)
+Assert-True (@($st5.receipts_raw).Count -eq 2) 'receipts preserved by PowerShell'
+Assert-True (Test-EcpPathInScope -FilePath 'backend/a.go' -AllowedPaths @('backend/**')) 'scope: inside'
+Assert-True (-not (Test-EcpPathInScope -FilePath 'backend-old/a.go' -AllowedPaths @('backend/**'))) 'scope: sibling prefix is outside'
 
 # --- Scenario 6: valid block ---
 Write-Host "`n[6] valid block"
@@ -224,6 +255,7 @@ Assert-True ($cfg -match '(?m)^execution_control:') 'execution_control in config
 & $Pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Agents 'validate-manifests.ps1')
 Assert-True ($LASTEXITCODE -eq 0) 'validate-manifests OK'
 
+Remove-Fixtures
 Write-Host ""
 if ($Fail -gt 0) {
     Write-Host "test-execution-control: FAILED ($Fail assertion(s))"

@@ -1,8 +1,8 @@
 # capabilities.yaml — fonte única de status de capacidades do ARAH Harness
 # Consumido pelo site (W-07) e por docs. Não duplicar status em outros arquivos.
 version: 1
-updated_at: 2026-08-11
-harness_version: "0.5.0"
+updated_at: 2026-12-23
+harness_version: "0.6.0"
 
 available:
   - id: agents-skills-manifests
@@ -90,7 +90,16 @@ experimental:
     notes: JSON + Mermaid derivados
   - id: portable-cli-go
     name: CLI binária portátil (Go)
-    notes: cmd/arah — doctor/sync-check/version/task/evidence/economy/mcp/kernel
+    notes: cmd/arah — install/update/integrate/task/evidence/events/mcp/kernel/doctor
+  - id: verifiable-evidence
+    name: Evidência verificável
+    notes: checks declarados em arah.config.yaml, recibos (exit code + sha256) e evidence_level
+  - id: claude-code-integration
+    name: Integração Claude Code
+    notes: arah integrate claude — MCP + hooks sem PowerShell
+  - id: benchmark-with-without
+    name: Benchmark com e sem ARAH
+    notes: 10 tarefas com testes ocultos; ainda sem resultado publicado
   - id: live-console
     name: ARAH Live Console
     notes: live/arah-live + website/console (mock fallback)

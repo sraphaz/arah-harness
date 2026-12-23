@@ -15,16 +15,16 @@ import (
 func writeTree(t *testing.T, root string) {
 	t.Helper()
 	files := map[string]string{
-		".agents/choreography.yaml":            "version: 2\n",
-		".agents/backend.agent.yaml":           "id: backend\n",
-		".agents/choreography.harness.yaml":    "harness-only: true\n",
-		".agents/domain/cli.agent.yaml":        "id: cli\n",
+		".agents/choreography.yaml":                "version: 2\n",
+		".agents/backend.agent.yaml":               "id: backend\n",
+		".agents/choreography.harness.yaml":        "harness-only: true\n",
+		".agents/domain/cli.agent.yaml":            "id: cli\n",
 		".agents/domain/test-architect.agent.yaml": "id: test-architect\n",
-		".skills/demo.skill.yaml":              "id: demo\n",
-		".cursor/hooks.json":                   "{}\n",
-		"scripts/agents/hello.ps1":             "# hello\n",
-		"scripts/harness/validate-specs.ps1":   "# specs\n",
-		"scripts/harness/doctor-harness.ps1":   "# doctor\n",
+		".skills/demo.skill.yaml":                  "id: demo\n",
+		".cursor/hooks.json":                       "{}\n",
+		"scripts/agents/hello.ps1":                 "# hello\n",
+		"scripts/harness/validate-specs.ps1":       "# specs\n",
+		"scripts/harness/doctor-harness.ps1":       "# doctor\n",
 	}
 	for rel, body := range files {
 		p := filepath.Join(root, filepath.FromSlash(rel))

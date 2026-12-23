@@ -15,6 +15,8 @@ type MutationResult struct {
 	Diff       string // textual before→after summary (empty when idempotent no-op)
 	Idempotent bool
 	DryRun     bool
+	// PendingChecks lists checks a dry-run did not execute.
+	PendingChecks []string
 }
 
 type mutateSnapshot struct {

@@ -83,24 +83,43 @@ func (s *Server) write(resp rpcResponse) {
 	fmt.Fprintf(s.Writer, "%s\n", b)
 }
 
+// protocolVersions lists supported MCP revisions, newest first. The tools surface
+// used here is identical in all of them.
+var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+
+func negotiateProtocol(params json.RawMessage) string {
+	var p struct {
+		ProtocolVersion string `json:"protocolVersion"`
+	}
+	_ = json.Unmarshal(params, &p)
+	for _, v := range protocolVersions {
+		if v == p.ProtocolVersion {
+			return v
+		}
+	}
+	return protocolVersions[0]
+}
+
 func (s *Server) handle(req rpcRequest) {
+	// JSON-RPC: a message without id is a notification and never gets a response.
+	if req.ID == nil {
+		return
+	}
 	switch req.Method {
 	case "initialize":
 		s.write(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{
-			"protocolVersion": "2024-11-05",
+			"protocolVersion": negotiateProtocol(req.Params),
 			"serverInfo":      map[string]any{"name": "arah", "version": s.Version},
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 		}})
-	case "notifications/initialized", "initialized":
-		// no response for notifications (id may be null)
-		if req.ID != nil {
-			s.write(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}})
-		}
 	case "tools/list":
 		s.write(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{"tools": toolDefs()}})
 	case "tools/call":
 		var p toolCallParams
-		_ = json.Unmarshal(req.Params, &p)
+		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name == "" {
+			s.write(rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32602, Message: "invalid params: tool name required"}})
+			return
+		}
 		result, isErr := s.callTool(p.Name, p.Arguments)
 		content := []map[string]any{{"type": "text", "text": mustJSON(result)}}
 		s.write(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{
@@ -138,10 +157,12 @@ func toolDefs() []map[string]any {
 				"area":        map[string]any{"type": "string"},
 				"work_class":  map[string]any{"type": "string"},
 				"intent_type": map[string]any{"type": "string"},
+				"paths":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Files the task may change, e.g. src/**. Default: the paths of the area"},
+				"verify":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Check ids declared in arah.config.yaml (verification.checks) that must pass on completion"},
 				"dry_run":     map[string]any{"type": "boolean"},
 			},
 		}),
-		tool("arah_complete_task", "Complete a task with concrete evidence", map[string]any{
+		tool("arah_complete_task", "Complete a task. Evidence must name changed files inside allowed_paths. Declared checks run here and must pass; the result carries receipts and evidence_level", map[string]any{
 			"type":     "object",
 			"required": []string{"task_id", "evidence"},
 			"properties": map[string]any{
@@ -218,11 +239,11 @@ func (s *Server) callTool(name string, args map[string]any) (envelope.Envelope, 
 	switch name {
 	case "arah_get_capabilities":
 		return envelope.OK(map[string]any{
-			"runtime":     "arah-core",
-			"version":     s.Version,
-			"surfaces":    []string{"cli", "mcp"},
-			"commands":    []string{"doctor", "sync-check", "version", "task", "evidence", "economy", "mcp", "kernel"},
-			"state_store": "sqlite-wal",
+			"runtime":        "arah-core",
+			"version":        s.Version,
+			"surfaces":       []string{"cli", "mcp"},
+			"commands":       []string{"doctor", "sync-check", "version", "task", "evidence", "economy", "mcp", "kernel"},
+			"state_store":    "sqlite-wal",
 			"context_budget": []string{"minimal", "standard", "full"},
 			"inspired_by": []string{
 				"https://github.com/rafaelnicolett/kern",
@@ -238,7 +259,7 @@ func (s *Server) callTool(name string, args map[string]any) (envelope.Envelope, 
 		area, _ := args["area"].(string)
 		wc, _ := args["work_class"].(string)
 		it, _ := args["intent_type"].(string)
-		opts := core.MutateOptions{DryRun: boolArg(args["dry_run"])}
+		opts := core.MutateOptions{DryRun: boolArg(args["dry_run"]), Verify: stringList(args["verify"]), AllowedPaths: stringList(args["paths"])}
 		res, err := s.Tasks.Create(obj, area, core.WorkClass(wc), core.IntentType(it), opts)
 		return mapMutation(res, err)
 	case "arah_complete_task":
@@ -313,7 +334,11 @@ func mapMutation(res *core.MutationResult, err error) (envelope.Envelope, bool) 
 	if err != nil {
 		return domainToEnvelope(err), true
 	}
-	return mapResult(res.Contract, res.Path, nil, res.Diff, res.Idempotent, res.DryRun)
+	env, isErr := mapResult(res.Contract, res.Path, nil, res.Diff, res.Idempotent, res.DryRun)
+	if data, ok := env.Data.(map[string]any); ok && len(res.PendingChecks) > 0 {
+		data["pending_checks"] = res.PendingChecks
+	}
+	return env, isErr
 }
 
 func mapResult(c *core.Contract, path string, err error, diff string, idempotent, dryRun bool) (envelope.Envelope, bool) {
@@ -331,7 +356,10 @@ func mapResult(c *core.Contract, path string, err error, diff string, idempotent
 		"diff":              diff,
 		"blocking_reason":   c.Result.BlockingReason,
 		"evidence":          c.Execution.CompletionEvidence,
+		"evidence_level":    c.EvidenceLevel(),
+		"receipts":          c.Receipts,
 		"choreography_rule": c.ChoreographyRule,
+		"allowed_paths":     c.Scope.AllowedPaths,
 	}), false
 }
 

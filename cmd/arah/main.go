@@ -11,6 +11,7 @@ import (
 	"github.com/sraphaz/arah-harness/internal/adapters/choreography"
 	"github.com/sraphaz/arah-harness/internal/adapters/fsstore"
 	"github.com/sraphaz/arah-harness/internal/adapters/sqlitestore"
+	"github.com/sraphaz/arah-harness/internal/adapters/workspace"
 	"github.com/sraphaz/arah-harness/internal/core"
 	"github.com/sraphaz/arah-harness/internal/envelope"
 	"github.com/sraphaz/arah-harness/internal/evidence"
@@ -69,11 +70,21 @@ func main() {
 		}
 	case "kernel":
 		os.Exit(runKernel(root, args, jsonOut))
+	case "install":
+		os.Exit(runInstall(root, args, jsonOut))
+	case "update":
+		os.Exit(runUpdate(root, args, jsonOut))
+	case "integrate":
+		os.Exit(runIntegrate(root, args, jsonOut))
+	case "hook":
+		os.Exit(runHook(root, os.Stdin))
+	case "events":
+		os.Exit(runEvents(root, args, jsonOut))
 	case "help", "-h", "--help":
 		usage()
 	default:
 		msg := fmt.Sprintf("unknown command %q", cmd)
-		failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, msg, nil, "arah doctor|sync-check|version|task|evidence|economy|mcp|kernel"))
+		failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, msg, nil, "arah help"))
 	}
 }
 
@@ -88,6 +99,8 @@ func newTaskService(root string) (*core.TaskService, error) {
 		Router:        choreography.New(root),
 		Briefings:     fsstore.New(root),
 		Consultations: fsstore.New(root),
+		Verifier:      workspace.New(root),
+		Workspace:     workspace.New(root),
 	}, nil
 }
 
@@ -117,7 +130,8 @@ func runTask(root string, args []string, jsonOut bool) int {
 		area := flagValue(rest, "-area", "--area", "backend")
 		wc := flagValue(rest, "-class", "--class", "standard")
 		intent := flagValue(rest, "-intent", "--intent", "execution")
-		opts := core.MutateOptions{DryRun: dryRun}
+		opts := core.MutateOptions{DryRun: dryRun, Verify: flagValues(rest, "-verify", "--verify"),
+			AllowedPaths: flagValues(rest, "-paths", "--paths")}
 		res, err := svc.Create(obj, area, core.WorkClass(wc), core.IntentType(intent), opts)
 		return emitMutation(jsonOut, res, err)
 	case "status":
@@ -129,9 +143,9 @@ func runTask(root string, args []string, jsonOut bool) int {
 		return emitTask(jsonOut, c, path, err, false, "", false)
 	case "complete":
 		id := flagValue(rest, "-task-id", "--task-id", "")
-		ev := flagValue(rest, "-evidence", "--evidence", "")
+		ev := flagValues(rest, "-evidence", "--evidence")
 		opts := core.MutateOptions{DryRun: dryRun}
-		res, err := svc.Complete(id, []string{ev}, opts)
+		res, err := svc.Complete(id, ev, opts)
 		return emitMutation(jsonOut, res, err)
 	case "block":
 		id := flagValue(rest, "-task-id", "--task-id", "")
@@ -249,7 +263,7 @@ func runKernel(root string, args []string, jsonOut bool) int {
 func runEvidence(root string, args []string, jsonOut bool) int {
 	sub := stripGlobalFlags(args)
 	if len(sub) == 0 {
-		failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, "usage: arah evidence <graph|explain>", nil))
+		failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, "usage: arah evidence <graph|explain|verify>", nil))
 	}
 	svc, err := newTaskService(root)
 	if err != nil {
@@ -270,8 +284,19 @@ func runEvidence(root string, args []string, jsonOut bool) int {
 			return failEnv(jsonOut, domainEnv(err))
 		}
 		return envelope.WriteJSON(os.Stdout, envelope.OK(data))
+	case "verify":
+		id := flagValue(sub[1:], "-task-id", "--task-id", "")
+		data, err := svc.Reverify(id)
+		if err != nil {
+			return failEnv(jsonOut, domainEnv(err))
+		}
+		if data["confirmed"] != true {
+			_ = envelope.WriteJSON(os.Stdout, envelope.Fail("EXECUTION.RECEIPT_NOT_CONFIRMED", "recorded receipts were not confirmed by a new run", data))
+			return 1
+		}
+		return envelope.WriteJSON(os.Stdout, envelope.OK(data))
 	default:
-		return failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, "usage: arah evidence <graph|explain>", nil))
+		return failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, "usage: arah evidence <graph|explain|verify>", nil))
 	}
 }
 
@@ -367,6 +392,9 @@ func emitMutation(jsonOut bool, res *core.MutationResult, err error) int {
 	if err != nil {
 		return failEnv(jsonOut, domainEnv(err))
 	}
+	if len(res.PendingChecks) > 0 && !jsonOut {
+		fmt.Printf("pending checks (not run in dry-run): %s\n", strings.Join(res.PendingChecks, ", "))
+	}
 	return emitTask(jsonOut, res.Contract, res.Path, nil, res.DryRun, res.Diff, res.Idempotent)
 }
 
@@ -386,7 +414,10 @@ func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun boo
 		"idempotent":        idempotent,
 		"diff":              diff,
 		"choreography_rule": c.ChoreographyRule,
+		"allowed_paths":     c.Scope.AllowedPaths,
 		"evidence":          c.Execution.CompletionEvidence,
+		"evidence_level":    c.EvidenceLevel(),
+		"receipts":          c.Receipts,
 		"blocking_reason":   c.Result.BlockingReason,
 	}
 	if jsonOut {
@@ -403,6 +434,12 @@ func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun boo
 	fmt.Printf("  executor: %s\n", c.PrimaryExecutor)
 	fmt.Printf("  objective: %s\n", c.Objective)
 	fmt.Printf("  path: %s\n", path)
+	if c.State == core.StateDone {
+		fmt.Printf("  evidence level: %s\n", c.EvidenceLevel())
+	}
+	for _, r := range c.Receipts {
+		fmt.Printf("  receipt: %s  %q exit=%d  %dms  sha256=%.12s\n", r.ID, r.Command, r.ExitCode, r.DurationMS, r.OutputSHA256)
+	}
 	if diff != "" {
 		fmt.Printf("  diff:\n")
 		for _, line := range strings.Split(diff, "\n") {
@@ -526,18 +563,27 @@ func runSyncCheck(root string, jsonOut bool) int {
 }
 
 func usage() {
-	fmt.Print(`ARAH portable CLI (Go) — arah-core 0.5 foundation
+	fmt.Print(`ARAH CLI (Go)
 
+Start here:
+  arah install [-target path] [-name project] [--minimal] [--force]
+  arah integrate claude|cursor [-target path]
+  arah task create -objective "…" [-paths "src/**"] [-verify CHECK_ID]
+  arah task complete -task-id ID -evidence "docs/x.md updated"
+
+All commands:
   arah doctor [-target path] [--json]
   arah sync-check [-target path] [--json]
   arah version [--json]
-  arah task create -objective "…" [-area backend] [-class standard] [--dry-run] [--json]
+  arah task create -objective "…" [-area backend] [-paths "src/**"]… [-class standard] [-verify CHECK_ID]… [--dry-run] [--json]
   arah task status -task-id ID [--json]
-  arah task complete -task-id ID -evidence "…" [--dry-run] [--json]
+  arah task complete -task-id ID -evidence "…"… [--dry-run] [--json]
   arah task block -task-id ID -reason "…" [--dry-run] [--json]
   arah task timeline -task-id ID [--json]
   arah task context -task-id ID [-budget minimal|standard|full] [--json]
-  arah evidence graph|explain [-task-id ID] [--json]
+  arah evidence graph|explain|verify [-task-id ID] [--json]
+  arah events [-limit N] [--json]
+  arah update [-target path] [--force]
   arah economy context-compare [-task-id ID] [--json]
   arah mcp serve [-target path]
   arah kernel sync|verify|install [-target path] [--force] [--json]

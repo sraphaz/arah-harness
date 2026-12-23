@@ -16,6 +16,7 @@ import (
 	"github.com/sraphaz/arah-harness/internal/adapters/choreography"
 	"github.com/sraphaz/arah-harness/internal/adapters/fsstore"
 	"github.com/sraphaz/arah-harness/internal/adapters/sqlitestore"
+	"github.com/sraphaz/arah-harness/internal/adapters/workspace"
 	"github.com/sraphaz/arah-harness/internal/core"
 	"github.com/sraphaz/arah-harness/internal/envelope"
 	"github.com/sraphaz/arah-harness/internal/kernel"
@@ -70,6 +71,7 @@ func serviceFor(t *testing.T, root string) *core.TaskService {
 	return &core.TaskService{
 		Store: store, Events: store, Router: choreography.New(root),
 		Briefings: fs, Consultations: fs,
+		Verifier: workspace.New(root), Workspace: workspace.New(root),
 	}
 }
 
@@ -202,7 +204,13 @@ func TestCLIMCPParityCompleteAndBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created.Contract.TaskID
-	evidence := "internal/conformance/conformance_test.go updated; go test ./internal/conformance passed"
+	evidence := "internal/app.go updated"
+	if err := os.MkdirAll(filepath.Join(root, "internal"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "internal", "app.go"), []byte("package app\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	cliCmd := exec.Command(bin, "task", "complete",
 		"--task-id", id, "--evidence", evidence, "--dry-run", "--json", "--target", root,
@@ -266,7 +274,8 @@ func TestCompleteDryRunLeavesTaskExecuting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	planned, err := svc.Complete(created.Contract.TaskID, []string{"file.go updated"}, core.MutateOptions{DryRun: true})
+	svc.Workspace = nil // state machine only; path existence has its own tests
+	planned, err := svc.Complete(created.Contract.TaskID, []string{"internal/file.go updated"}, core.MutateOptions{DryRun: true})
 	if err != nil {
 		t.Fatal(err)
 	}

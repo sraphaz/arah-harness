@@ -7,6 +7,11 @@
 > CLI and MCP call the **same** `TaskService` use cases. Transport: MCP JSON-RPC
 > over **stdio** (`arah mcp serve`).
 
+## Protocol
+
+Supported revisions: `2025-06-18`, `2025-03-26`, `2024-11-05`. Notifications (messages
+without `id`) never get a response.
+
 ## Error / result shape
 
 Unlike kern (plain error strings), every tool returns a JSON **envelope** inside
@@ -45,6 +50,8 @@ No required input. Returns runtime version, surfaces, and command list.
 | `area` | string | no (default `backend`) |
 | `work_class` | string | no (`trivial\|standard\|architectural\|release`) |
 | `intent_type` | string | no (`execution` default) |
+| `paths` | string[] | no — replaces the scope implied by the area, e.g. `src/**` |
+| `verify` | string[] | no — check ids declared in `arah.config.yaml` |
 | `dry_run` | boolean | no — plan without persist / emit |
 
 Creates the contract, routes choreography, and starts `executing` in the returned plan.
@@ -60,7 +67,15 @@ Response includes textual `diff` and `idempotent` (always false for create).
 | `evidence` | string[] | yes (concrete) |
 | `dry_run` | boolean | no |
 
-Returns `diff` (state/evidence). Re-complete with the same evidence on an already-done
+Evidence must name real files inside `allowed_paths`. Checks (`verification.required` plus
+the task's `verify`) run now, without a shell; the agent never supplies a command line.
+Returns `diff`, `evidence_level` (`declared` \| `verified`) and `receipts`. A dry-run
+lists `pending_checks` instead of running them.
+
+Errors: `COMPLETION_EVIDENCE_REQUIRED`, `EVIDENCE_PATH_NOT_FOUND`, `PATH_OUT_OF_SCOPE`,
+`VERIFICATION_FAILED`, `UNKNOWN_CHECK` (all prefixed `EXECUTION.`).
+
+Re-complete with the same evidence on an already-done
 task is **idempotent** (`idempotent: true`, empty diff, no Save/emit).
 
 ## `arah_block_task`

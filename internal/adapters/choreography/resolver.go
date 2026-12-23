@@ -11,6 +11,11 @@ import (
 	"github.com/sraphaz/arah-harness/internal/core"
 )
 
+var unknownAreaHelp = []string{
+	"Known areas: architecture, backend, docs, frontend, harness, ops, planning, security, spec, testing",
+	`Other folders: keep the closest area and pass the scope, e.g. -area backend -paths "src/**"`,
+}
+
 var areaExec = map[string]string{
 	"backend":      "backend",
 	"frontend":     "frontend",
@@ -34,6 +39,7 @@ var areaPaths = map[string][]string{
 	"sdd":          {"docs/specs/**"},
 	"testing":      {"tests/**", "e2e/**", "docs/testing/**"},
 	"ops":          {".github/workflows/**", "infrastructure/**"},
+	"security":     {"**"},
 	"harness":      {"kernel/**", ".agents/**", "scripts/**", "schemas/**"},
 }
 
@@ -48,8 +54,8 @@ func New(repoRoot string) *Resolver {
 }
 
 type fileRule struct {
-	ID        string `yaml:"id"`
-	When      string `yaml:"when"`
+	ID        string   `yaml:"id"`
+	When      string   `yaml:"when"`
 	Paths     []string `yaml:"paths"`
 	Execution struct {
 		PrimaryExecutor string `yaml:"primary_executor"`
@@ -112,9 +118,10 @@ func (r *Resolver) Resolve(area, preferred string) (core.ResolvedRouting, error)
 	if err != nil {
 		if out.PrimaryExecutor == "" {
 			return out, &core.DomainError{
-				Code:    "EXECUTION.EXACTLY_ONE_PRIMARY_EXECUTOR_REQUIRED",
-				Message: "no eligible primary_executor",
-				Details: map[string]any{"area": area},
+				Code:        "EXECUTION.EXACTLY_ONE_PRIMARY_EXECUTOR_REQUIRED",
+				Message:     "no eligible primary_executor",
+				Details:     map[string]any{"area": area},
+				Remediation: unknownAreaHelp,
 			}
 		}
 		return out, nil
@@ -144,9 +151,10 @@ func (r *Resolver) Resolve(area, preferred string) (core.ResolvedRouting, error)
 	}
 	if out.PrimaryExecutor == "" {
 		return out, &core.DomainError{
-			Code:    "EXECUTION.EXACTLY_ONE_PRIMARY_EXECUTOR_REQUIRED",
-			Message: "no eligible primary_executor",
-			Details: map[string]any{"area": area},
+			Code:        "EXECUTION.EXACTLY_ONE_PRIMARY_EXECUTOR_REQUIRED",
+			Message:     "no eligible primary_executor",
+			Details:     map[string]any{"area": area},
+			Remediation: unknownAreaHelp,
 		}
 	}
 	return out, nil

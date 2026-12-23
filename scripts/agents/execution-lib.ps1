@@ -127,15 +127,64 @@ function New-EcpTaskId {
     return $id
 }
 
+# Manter em sincronia com evidencePathRe em internal/core/verification.go.
+$script:EcpPathPattern = '[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)\b'
+
 function Get-EcpPathsFromEvidence {
     param([string[]]$Evidence)
     $paths = @()
     foreach ($e in @($Evidence)) {
-        if ($e -match '([\w./\\-]+\.(?:ts|tsx|js|go|ps1|yaml|yml|md|json))') {
-            $paths += ($Matches[1] -replace '\\', '/')
+        if (-not $e) { continue }
+        foreach ($m in [regex]::Matches($e, $script:EcpPathPattern)) {
+            $paths += (($m.Value -replace '\\', '/') -replace '^(\./)+', '')
         }
     }
     return @($paths | Select-Object -Unique)
+}
+
+function Test-EcpPathKnown {
+    # Verdadeiro quando o arquivo existe ou já existiu no histórico do git (remoções).
+    param([string]$RepoRoot, [string]$FilePath)
+    if ($FilePath -match '(^|/)\.\.(/|$)' -or [System.IO.Path]::IsPathRooted($FilePath)) { return $false }
+    if (Test-Path -LiteralPath (Join-Path $RepoRoot $FilePath)) { return $true }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $false }
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
+    try { $commit = & git -C $RepoRoot log -1 --format=%H -- $FilePath 2>$null }
+    finally { $ErrorActionPreference = $old }
+    return [bool]$commit
+}
+
+function Test-EcpScopeMatch {
+    param([string]$FilePath, [string]$Pattern)
+    $pat = $Pattern.Replace('\', '/')
+    $ci = [System.StringComparison]::OrdinalIgnoreCase
+    $star = $pat.IndexOf('*')
+    if ($star -ge 0) { return $FilePath.StartsWith($pat.Substring(0, $star), $ci) }
+    $pat = $pat.TrimEnd('/')
+    return ([string]::Equals($FilePath, $pat, $ci) -or $FilePath.StartsWith("$pat/", $ci))
+}
+
+function Test-EcpVerificationRequired {
+    # Verdadeiro quando arah.config.yaml exige checks (verification.required não vazio).
+    param([string]$RepoRoot)
+    $cfg = Join-Path $RepoRoot 'arah.config.yaml'
+    if (-not (Test-Path -LiteralPath $cfg)) { return $false }
+    $inside = $false
+    $inRequired = $false
+    foreach ($line in (Get-Content -LiteralPath $cfg)) {
+        if ($line -match '^\s*(#|$)') { continue }
+        if ($line -match '^\S') { $inside = ($line -match '^verification:'); $inRequired = $false; continue }
+        if (-not $inside) { continue }
+        if ($line -match '^\s+required:\s*(.*)$') {
+            $rest = ($Matches[1] -replace '\s+#.*$', '' -replace '^#.*$', '').Trim()
+            if ($rest) { return ($rest -notmatch '^\[\s*\]$') }
+            $inRequired = $true
+            continue
+        }
+        if ($inRequired) { return ($line -match '^\s*-\s*\S') }
+    }
+    return $false
 }
 
 function Test-EcpPathInScope {
@@ -144,18 +193,16 @@ function Test-EcpPathInScope {
         [string[]]$AllowedPaths,
         [string[]]$ForbiddenPaths = @()
     )
-    $cf = $FilePath.Replace('\', '/')
+    # Mesma regra de core.PathInScope: tudo antes do primeiro '*' é prefixo.
+    $cf = $FilePath.Replace('\', '/') -replace '^(\./)+', ''
+    if ($cf -match '(^|/)\.\.(/|$)' -or $cf.StartsWith('/')) { return $false }
     foreach ($fp in @($ForbiddenPaths)) {
-        $fprefix = ($fp -replace '\*\*.*$', '' -replace '\*$', '').TrimEnd('/')
-        if ($fprefix -and $cf -like ($fprefix + '*')) { return $false }
-        if ($fp -eq '**') { return $false }
+        if ($fp -and (Test-EcpScopeMatch -FilePath $cf -Pattern $fp)) { return $false }
     }
-    $paths = @($AllowedPaths)
+    $paths = @($AllowedPaths | Where-Object { $_ })
     if ($paths.Count -eq 0) { return $true }
     foreach ($p in $paths) {
-        if ($p -eq '**' -or $p -eq '**/*') { return $true }
-        $prefix = ($p -replace '\*\*.*$', '' -replace '\*$', '').TrimEnd('/')
-        if (-not $prefix -or $cf -like ($prefix + '*')) { return $true }
+        if (Test-EcpScopeMatch -FilePath $cf -Pattern $p) { return $true }
     }
     return $false
 }
@@ -256,6 +303,11 @@ function ConvertTo-EcpContractYaml {
     } else {
         [void]$sb.AppendLine('history: []')
     }
+    # Recibos são gerados pelo CLI Go; o PowerShell só os preserva.
+    if ($Contract.Contains('receipts_raw') -and $Contract.receipts_raw) {
+        [void]$sb.AppendLine('receipts:')
+        foreach ($l in @($Contract.receipts_raw)) { [void]$sb.AppendLine($l) }
+    }
     return $sb.ToString()
 }
 
@@ -297,6 +349,7 @@ function ConvertFrom-EcpContractYaml {
         policy = [ordered]@{}
         result = [ordered]@{ changed_files = @(); commands_executed = @(); evidence = @(); blocking_reason = $null }
         history = @()
+        receipts_raw = @()
     }
 
     function Read-Scalar([string]$line) {
@@ -319,6 +372,8 @@ function ConvertFrom-EcpContractYaml {
     $hist = $null
     foreach ($line in $lines) {
         if ($line -match '^\s*$' -or $line -match '^\s*#') { continue }
+        if ($line -match '^receipts:') { $section = 'receipts'; $sub = ''; continue }
+        if ($section -eq 'receipts' -and $line -match '^\s') { $c.receipts_raw += $line; continue }
         if ($line -match '^(version|task_id|objective|work_class|intent_type|state|primary_executor|choreography_rule):\s*') {
             $key = $Matches[1]
             $c[$key] = Read-Scalar $line
@@ -770,13 +825,9 @@ function Test-EcpConcreteEvidence {
     $concrete = $false
     foreach ($e in $all) {
         $s = [string]$e
-        if ($s -match '(?i)(updated|created|removed|deleted|wrote|patched|test(s)?\s+(pass|ok|green)|executed|file:|path:|\.(ts|tsx|js|go|ps1|yaml|yml|md)\b)') {
-            $concrete = $true
-            break
-        }
         if ($s -match '(?i)^(analy[sz]e|análise|parecer|review only)') { continue }
-        # any changed file path counts
-        if ($s -match '[\\/]' -or $s -match '\.') { $concrete = $true; break }
+        # Só caminho de arquivo é concreto; "tests pass" é afirmação, não evidência.
+        if ([regex]::IsMatch($s, $script:EcpPathPattern)) { $concrete = $true; break }
     }
     return $concrete
 }
