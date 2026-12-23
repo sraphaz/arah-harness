@@ -63,6 +63,32 @@ func prepare(o *Options) error {
 	if !projectName.MatchString(o.Name) {
 		return fmt.Errorf("project name has characters that are not allowed in arah.config.yaml")
 	}
+	// kernel.Install checks only the final file, so refuse linked folders up front.
+	for _, d := range []string{".agents", ".skills", ".cursor", ".arah", "scripts"} {
+		if err := noSymlink(o.Target, d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// noSymlink fails when rel, or any folder on the way to it, is a symbolic link:
+// writing through it could change files outside the repository.
+func noSymlink(root, rel string) error {
+	p := root
+	for _, seg := range strings.Split(path.Clean(filepath.ToSlash(rel)), "/") {
+		p = filepath.Join(p, seg)
+		fi, err := os.Lstat(p)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing to write through symlink: %s", rel)
+		}
+	}
 	return nil
 }
 
@@ -127,7 +153,11 @@ func Update(o Options) (*Report, error) {
 		return nil, err
 	}
 	if !o.Force {
-		rep.Notes = append(rep.Notes, "existing kernel files were kept; use --force to overwrite them with this version")
+		// The pin says which kernel is installed; old files were kept, so it must not move.
+		if m := regexp.MustCompile(`(?m)^version:\s*(\S+)`).FindSubmatch(pin); m != nil {
+			o.Version = string(m[1])
+		}
+		rep.Notes = append(rep.Notes, "only missing files were added and the version pin was kept; use --force to apply this version")
 	}
 	return rep, o.finish(rep)
 }
@@ -175,10 +205,10 @@ func portableHooks(file string, rep *Report) error {
 
 func (o Options) write(rep *Report, rel string, raw []byte, overwrite bool) error {
 	dst := filepath.Join(o.Target, filepath.FromSlash(rel))
-	if fi, err := os.Lstat(dst); err == nil {
-		if fi.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("refusing symlink destination: %s", rel)
-		}
+	if err := noSymlink(o.Target, rel); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(dst); err == nil {
 		if !overwrite {
 			rep.Kept = append(rep.Kept, path.Clean(rel))
 			return nil
@@ -198,6 +228,9 @@ func (o Options) finish(rep *Report) error {
 	pin := fmt.Sprintf("harness: arah-harness\nversion: %s\ninstalled: %s\nmode: %s\n",
 		o.Version, time.Now().Format("2006-01-02"), rep.Mode)
 	if err := o.write(rep, ".arah-version", []byte(pin), true); err != nil {
+		return err
+	}
+	if err := noSymlink(o.Target, ".gitignore"); err != nil {
 		return err
 	}
 	gi := filepath.Join(o.Target, ".gitignore")

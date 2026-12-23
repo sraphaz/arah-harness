@@ -52,7 +52,7 @@ Assert-True ($j.primary_executor -eq 'backend') "primary_executor=backend (got $
 Assert-True ($j.state -eq 'executing') "state=executing"
 Assert-True ($j.orchestrator_stood_down -eq $true) 'orchestrator stood down'
 $tid1 = $j.task_id
-$code = Invoke-Task @{ Action = 'complete'; TaskId = $tid1; Evidence = 'backend/main.go updated; tests passed'; RepoRoot = $Root }
+$code = Invoke-Task @{ Action = 'complete'; TaskId = $tid1; Evidence = 'backend/main.go updated (usa node.js); tests passed'; RepoRoot = $Root }
 Assert-True ($code -eq 0) 'complete with evidence'
 $st = Read-EcpContract -Path (Find-EcpContractPath -RepoRoot $Root -TaskId $tid1)
 Assert-True ($st.state -eq 'done') 'state done'
@@ -114,6 +114,8 @@ foreach ($claim in @('Pronto.', 'tests pass', 'backend/nao-existe.go updated')) 
     $code = Invoke-Task @{ Action = 'complete'; TaskId = $tid5; Evidence = $claim; RepoRoot = $Root }
     Assert-True ($code -ne 0) "claim rejected: $claim"
 }
+$found = @(Get-EcpPathsFromEvidence -Evidence @('Dockerfile, .gitignore e src/a.ts; ver https://x.dev/b.html'))
+Assert-True (($found -join ' ') -eq 'Dockerfile .gitignore src/a.ts') "paths extracted ($($found -join ' '))"
 $st5 = Read-EcpContract -Path (Find-EcpContractPath -RepoRoot $Root -TaskId $tid5)
 $st5.execution.verification_commands = @('test')
 $st5.receipts_raw = @('    - id: old', '      exit_code: 0')

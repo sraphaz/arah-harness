@@ -328,7 +328,7 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 	if opts.DryRun {
 		// Checks are not executed in dry-run; the caller sees which ones are pending.
 		if len(checks) == 0 {
-			if err := planned.Complete(evidence); err != nil {
+			if err := planned.finish(evidence); err != nil {
 				return nil, err
 			}
 		}
@@ -341,10 +341,22 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 		if err != nil {
 			return nil, err
 		}
+		// Checks can take minutes: someone may have blocked the task meanwhile.
+		fresh, _, err := s.Store.Get(taskID)
+		if err != nil {
+			return nil, err
+		}
+		if IsTerminal(fresh.State) {
+			return nil, fresh.Complete(evidence)
+		}
+		planned = *fresh
+		planned.Execution.CompletionEvidence = append([]string{}, fresh.Execution.CompletionEvidence...)
+		planned.Result.Evidence = append([]string{}, fresh.Result.Evidence...)
+		planned.History = append([]HistoryEntry{}, fresh.History...)
 		planned.Receipts = receipts
 		payload["receipts"] = receipts
 	}
-	if err := planned.Complete(evidence); err != nil {
+	if err := planned.finish(evidence); err != nil {
 		return nil, err
 	}
 	payload["evidence_level"] = planned.EvidenceLevel()

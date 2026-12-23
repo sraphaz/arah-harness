@@ -395,10 +395,10 @@ func emitMutation(jsonOut bool, res *core.MutationResult, err error) int {
 	if len(res.PendingChecks) > 0 && !jsonOut {
 		fmt.Printf("pending checks (not run in dry-run): %s\n", strings.Join(res.PendingChecks, ", "))
 	}
-	return emitTask(jsonOut, res.Contract, res.Path, nil, res.DryRun, res.Diff, res.Idempotent)
+	return emitTask(jsonOut, res.Contract, res.Path, nil, res.DryRun, res.Diff, res.Idempotent, res.PendingChecks...)
 }
 
-func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun bool, diff string, idempotent bool) int {
+func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun bool, diff string, idempotent bool, pending ...string) int {
 	if err != nil {
 		return failEnv(jsonOut, domainEnv(err))
 	}
@@ -419,6 +419,9 @@ func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun boo
 		"evidence_level":    c.EvidenceLevel(),
 		"receipts":          c.Receipts,
 		"blocking_reason":   c.Result.BlockingReason,
+	}
+	if len(pending) > 0 {
+		data["pending_checks"] = pending
 	}
 	if jsonOut {
 		return envelope.WriteJSON(os.Stdout, envelope.OK(data))

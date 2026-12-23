@@ -79,6 +79,14 @@ func TestUpdatePreservesProject(t *testing.T) {
 	}
 	write(t, dir, "arah.config.yaml", "mine")
 	write(t, dir, ".agents/choreography.yaml", "edited")
+	soft := opts(dir)
+	soft.Version = "10.0.0"
+	if _, err := install.Update(soft); err != nil {
+		t.Fatal(err)
+	}
+	if pin := read(t, dir, ".arah-version"); !strings.Contains(pin, "version: 9.9.9") {
+		t.Fatalf("old kernel files were kept, so the pin must not move: %s", pin)
+	}
 	u := opts(dir)
 	u.Version = "10.0.0"
 	u.Force = true
@@ -130,5 +138,26 @@ func TestIntegrateMergesSettings(t *testing.T) {
 	write(t, dir, ".cursor/mcp.json", "{broken")
 	if _, err := install.Integrate(dir, "cursor"); err == nil || read(t, dir, ".cursor/mcp.json") != "{broken" {
 		t.Fatal("invalid JSON must be left unchanged")
+	}
+}
+
+func TestRefusesSymlinks(t *testing.T) {
+	outside := t.TempDir()
+	for _, link := range []string{".github", ".agents", ".gitignore"} {
+		dir := t.TempDir()
+		if err := os.Symlink(outside, filepath.Join(dir, link)); err != nil {
+			t.Skip("symlinks not available")
+		}
+		if _, err := install.Install(opts(dir)); err == nil {
+			t.Errorf("wrote through %s", link)
+		}
+	}
+	dir := t.TempDir()
+	_ = os.Symlink(outside, filepath.Join(dir, ".claude"))
+	if _, err := install.Integrate(dir, "claude"); err == nil {
+		t.Error("wrote through .claude")
+	}
+	if left, _ := os.ReadDir(outside); len(left) != 0 {
+		t.Fatalf("files escaped: %v", left)
 	}
 }

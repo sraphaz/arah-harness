@@ -14,17 +14,17 @@ func Integrate(target, client string) ([]string, error) {
 	server := map[string]any{"command": "arah", "args": []any{"mcp", "serve"}}
 	switch client {
 	case "claude":
-		if err := mergeJSON(filepath.Join(target, ".mcp.json"), func(m map[string]any) error {
+		if err := mergeJSON(target, ".mcp.json", func(m map[string]any) error {
 			return setServer(m, server)
 		}); err != nil {
 			return nil, err
 		}
-		if err := mergeJSON(filepath.Join(target, ".claude", "settings.json"), addClaudeHooks); err != nil {
+		if err := mergeJSON(target, ".claude/settings.json", addClaudeHooks); err != nil {
 			return nil, err
 		}
 		return []string{".mcp.json", ".claude/settings.json"}, nil
 	case "cursor":
-		if err := mergeJSON(filepath.Join(target, ".cursor", "mcp.json"), func(m map[string]any) error {
+		if err := mergeJSON(target, ".cursor/mcp.json", func(m map[string]any) error {
 			return setServer(m, server)
 		}); err != nil {
 			return nil, err
@@ -80,7 +80,11 @@ func object(m map[string]any, key string) (map[string]any, error) {
 	return o, nil
 }
 
-func mergeJSON(file string, edit func(map[string]any) error) error {
+func mergeJSON(target, rel string, edit func(map[string]any) error) error {
+	if err := noSymlink(target, rel); err != nil {
+		return err
+	}
+	file := filepath.Join(target, filepath.FromSlash(rel))
 	m := map[string]any{}
 	raw, err := os.ReadFile(file)
 	if err == nil && len(strings.TrimSpace(string(raw))) > 0 {

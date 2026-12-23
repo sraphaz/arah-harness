@@ -110,7 +110,11 @@ switch ($Action) {
         # Extract paths before validation so scope checks see proposed changes
         $extracted = @(Get-EcpPathsFromEvidence -Evidence $ev)
         if ($c.intent_type -eq 'execution') {
-            $unknown = @($extracted | Where-Object { -not (Test-EcpPathKnown -RepoRoot $RepoRoot -FilePath $_) })
+            # Nome solto que não existe ("node.js" em uma frase) é prosa, não caminho.
+            $named = $extracted
+            $extracted = @($named | Where-Object { $_ -match '/' -or (Test-EcpPathKnown -RepoRoot $RepoRoot -FilePath $_) })
+            $candidates = if ($extracted.Count -eq 0) { $named } else { $extracted }
+            $unknown = @($candidates | Where-Object { -not (Test-EcpPathKnown -RepoRoot $RepoRoot -FilePath $_) })
             if ($unknown.Count -gt 0) {
                 Write-Error "evidence_path_not_found: $($unknown -join ', ')" -ErrorAction Continue
                 exit 1

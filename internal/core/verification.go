@@ -66,14 +66,16 @@ func (c *Contract) EvidenceLevel() string {
 }
 
 // Keep the extension list in sync with $EcpPathPattern in scripts/agents/execution-lib.ps1.
-var evidencePathRe = regexp.MustCompile(`[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)\b`)
+var evidencePathRe = regexp.MustCompile(`[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)\b|(?:[\w./\\-]*[/\\])?(?:Dockerfile|Containerfile|Makefile|Justfile|Jenkinsfile|Procfile|Gemfile|Rakefile|LICENSE|CODEOWNERS)\b|(?:[\w./\\-]*[/\\])?\.[a-z][\w-]*(?:ignore|attributes|config|rc)\b`)
+
+var urlRe = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://\S+`)
 
 // EvidencePaths extracts repository-looking file paths from free-form evidence.
 func EvidencePaths(evidence []string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, e := range evidence {
-		for _, m := range evidencePathRe.FindAllString(e, -1) {
+		for _, m := range evidencePathRe.FindAllString(urlRe.ReplaceAllString(e, " "), -1) {
 			p := path.Clean(strings.ReplaceAll(m, "\\", "/"))
 			if !seen[p] {
 				seen[p] = true
@@ -151,13 +153,22 @@ func (c *Contract) checkEvidence(evidence []string, ws Workspace, checksPending 
 	if c.IntentType != IntentExecution {
 		return nil
 	}
-	var outside, unknown []string
+	var outside, unknown, prose []string
+	real := 0
 	for _, p := range EvidencePaths(evidence) {
+		if ws != nil && !strings.Contains(p, "/") && !ws.PathKnown(p) {
+			prose = append(prose, p) // "node.js" in a sentence looks like a file name
+			continue
+		}
+		real++
 		if !PathInScope(p, c.Scope.AllowedPaths, c.Scope.ForbiddenPaths) {
 			outside = append(outside, p)
 		} else if ws != nil && !ws.PathKnown(p) {
 			unknown = append(unknown, p)
 		}
+	}
+	if real == 0 && !checksPending {
+		unknown = prose
 	}
 	if len(outside) > 0 {
 		return errf("EXECUTION.PATH_OUT_OF_SCOPE",

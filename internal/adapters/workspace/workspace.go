@@ -149,6 +149,7 @@ func (r *Repo) exec(c check, timeout time.Duration) core.Receipt {
 	// Output goes to the buffer only: stdout belongs to the MCP transport.
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	cmd.WaitDelay = 5 * time.Second // do not hang on orphaned grandchildren
+	killTree(cmd)
 	start := time.Now()
 	err := cmd.Run()
 
@@ -163,6 +164,8 @@ func (r *Repo) exec(c check, timeout time.Duration) core.Receipt {
 		if code == 0 {
 			code = 1
 		}
+	case errors.Is(err, exec.ErrWaitDelay):
+		// The check exited with 0; a background child kept the output open.
 	case err != nil:
 		code = exitNotStarted
 		fmt.Fprintf(&buf, "arah: %v", err)

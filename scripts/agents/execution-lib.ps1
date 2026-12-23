@@ -128,14 +128,14 @@ function New-EcpTaskId {
 }
 
 # Manter em sincronia com evidencePathRe em internal/core/verification.go.
-$script:EcpPathPattern = '[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)\b'
+$script:EcpPathPattern = '[\w./\\-]*[\w-]\.(?:tsx|ts|jsx|json|js|mjs|cjs|go|mod|sum|ps1|psm1|py|rb|rs|java|kt|csproj|cs|fs|php|swift|dart|cpp|cc|hpp|c|h|sh|sql|html|scss|css|vue|svelte|yaml|yml|mdx|mdc|md|toml|xml|proto|tf|gradle|sln|svg|png|txt|lock)\b|(?:[\w./\\-]*[/\\])?(?:Dockerfile|Containerfile|Makefile|Justfile|Jenkinsfile|Procfile|Gemfile|Rakefile|LICENSE|CODEOWNERS)\b|(?:[\w./\\-]*[/\\])?\.[a-z][\w-]*(?:ignore|attributes|config|rc)\b'
 
 function Get-EcpPathsFromEvidence {
     param([string[]]$Evidence)
     $paths = @()
     foreach ($e in @($Evidence)) {
         if (-not $e) { continue }
-        foreach ($m in [regex]::Matches($e, $script:EcpPathPattern)) {
+        foreach ($m in [regex]::Matches(($e -replace '(?i)\b[a-z][a-z0-9+.-]*://\S+', ' '), $script:EcpPathPattern)) {
             $paths += (($m.Value -replace '\\', '/') -replace '^(\./)+', '')
         }
     }

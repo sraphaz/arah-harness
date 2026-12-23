@@ -249,7 +249,16 @@ func (b *bench) score(dir, id string, r *Result) error {
 			r.Verified = r.Verified || strings.Contains(string(raw), "\nreceipts:")
 		}
 	}
-	// Original tests come back before scoring: weakening a test must not help.
+	// Only original and hidden tests count: weakening a test, or adding a TestMain
+	// that exits early, must not help.
+	if err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, "_test.go") {
+			return os.Remove(p)
+		}
+		return err
+	}); err != nil {
+		return err
+	}
 	fixture := os.DirFS(filepath.Join(b.data, "fixture"))
 	tests, _ := filepath.Glob(filepath.Join(b.data, "fixture", "*", "*_test.go"))
 	for _, t := range tests {
@@ -263,8 +272,8 @@ func (b *bench) score(dir, id string, r *Result) error {
 			return err
 		}
 	}
-	_, err = sh(dir, "go", "test", "./...")
-	r.Correct = err == nil
+	log, err := sh(dir, "go", "test", "-v", "-timeout=2m", "./...")
+	r.Correct = err == nil && strings.Contains(log, "--- PASS: TestHidden")
 	return nil
 }
 
@@ -297,7 +306,10 @@ func (r *Result) usage(raw []byte) {
 }
 
 func sh(dir, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 5 * time.Second
 	cmd.Dir = dir
 	// The fixture is its own module: ignore flags meant for this repository.
 	cmd.Env = append(os.Environ(), "GOFLAGS=", "GOWORK=off")

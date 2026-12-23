@@ -67,6 +67,8 @@ func TestClaimsAreNotEvidence(t *testing.T) {
 		"tests pass":                "EXECUTION.COMPLETION_EVIDENCE_REQUIRED",
 		"updated and/or created":    "EXECUTION.COMPLETION_EVIDENCE_REQUIRED",
 		"released v0.5.1":           "EXECUTION.COMPLETION_EVIDENCE_REQUIRED",
+		"ghost.go updated":          "EXECUTION.EVIDENCE_PATH_NOT_FOUND",
+		"see https://x.dev/a.html":  "EXECUTION.COMPLETION_EVIDENCE_REQUIRED",
 		"backend/ghost.go updated":  "EXECUTION.EVIDENCE_PATH_NOT_FOUND",
 		"docs/a.md updated":         "EXECUTION.PATH_OUT_OF_SCOPE",
 		"backend/../../etc/x.yaml":  "EXECUTION.PATH_OUT_OF_SCOPE",
@@ -75,7 +77,7 @@ func TestClaimsAreNotEvidence(t *testing.T) {
 		_, err := svc.Complete(id, []string{claim}, core.MutateOptions{})
 		t.Run(claim, func(t *testing.T) { wantCode(t, err, code) })
 	}
-	res, err := svc.Complete(id, []string{"backend/a.go updated"}, core.MutateOptions{})
+	res, err := svc.Complete(id, []string{"backend/a.go updated for node.js, see https://x.dev/b.html"}, core.MutateOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +160,33 @@ func TestExplicitPathsReplaceAreaScope(t *testing.T) {
 	}
 }
 
+type blockingVerifier struct {
+	fakeVerifier
+	during func()
+}
+
+func (b *blockingVerifier) Run(ids []string) ([]core.Receipt, error) {
+	b.during()
+	return b.fakeVerifier.Run(ids)
+}
+
+func TestBlockDuringChecksWins(t *testing.T) {
+	svc := testSvc(t)
+	v := &blockingVerifier{fakeVerifier: fakeVerifier{exit: map[string]int{"test": 0}}}
+	svc.Verifier = v
+	id := newTask(t, svc, "test")
+	v.during = func() {
+		if _, err := svc.Block(id, "human stopped it", core.MutateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := svc.Complete(id, []string{"backend/a.go"}, core.MutateOptions{})
+	wantCode(t, err, "EXECUTION.TERMINAL_STATE_IMMUTABLE")
+	if got, _, _ := svc.Get(id); got.State != core.StateBlocked {
+		t.Fatalf("state=%s", got.State)
+	}
+}
+
 func TestPathInScope(t *testing.T) {
 	for _, tc := range []struct {
 		file, pattern string
@@ -185,6 +214,10 @@ func TestPathInScope(t *testing.T) {
 func TestEvidencePaths(t *testing.T) {
 	got := core.EvidencePaths([]string{`src\a.ts, ./src/b.json:12 (docs/x.md) go test ./... v1.2.3 src/a.ts`})
 	if want := []string{"src/a.ts", "src/b.json", "docs/x.md"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+	got = core.EvidencePaths([]string{"Dockerfile, ops/Makefile .gitignore web/.eslintrc LICENSE"})
+	if want := []string{"Dockerfile", "ops/Makefile", ".gitignore", "web/.eslintrc", "LICENSE"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v", got)
 	}
 }

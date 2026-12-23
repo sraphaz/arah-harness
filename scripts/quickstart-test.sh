@@ -14,7 +14,12 @@ arah integrate claude
 arah doctor
 
 # Declara um check que qualquer máquina com git consegue executar.
-sed 's/^  checks: \[\]$/  checks:\n    - id: whitespace\n      command: ["git", "diff", "--check"]/' arah.config.yaml > cfg.tmp
+awk '/^  checks: \[\]$/ {
+  print "  checks:"
+  print "    - id: whitespace"
+  print "      command: [\"git\", \"diff\", \"--check\"]"
+  next
+} { print }' arah.config.yaml > cfg.tmp
 mv cfg.tmp arah.config.yaml
 
 new_task() {

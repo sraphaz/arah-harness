@@ -348,6 +348,11 @@ func (c *Contract) Complete(evidence []string) error {
 	if err := c.checkEvidence(evidence, nil, false); err != nil {
 		return err
 	}
+	return c.finish(evidence)
+}
+
+// finish moves the task to done. The caller has already checked the evidence.
+func (c *Contract) finish(evidence []string) error {
 	if c.State == StateExecuting {
 		if err := c.Transition(StateVerifying, "verification started"); err != nil {
 			return err
