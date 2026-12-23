@@ -331,19 +331,21 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 	if err := planned.checkEvidence(evidence, s.Workspace, len(checks) > 0); err != nil {
 		return nil, err
 	}
-	inside, outside, err := s.checkChanges(&planned)
-	if err != nil {
-		return nil, err
-	}
 	if opts.DryRun {
+		inside, outside, err := s.checkChanges(&planned)
+		if err != nil {
+			return nil, err
+		}
 		// Checks are not executed in dry-run; the caller sees which ones are pending.
 		if len(checks) == 0 {
 			if err := planned.finish(evidence); err != nil {
 				return nil, err
 			}
+			planned.Result.ChangedFiles = unionStrings(planned.Result.ChangedFiles, inside)
 		}
 		res := resultOf(&planned, "dry-run:"+path, before, snapContract(&planned), opts, false)
 		res.PendingChecks = checks
+		res.OutOfScope = outside
 		return res, nil
 	}
 	if len(checks) > 0 {
@@ -369,6 +371,10 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 		planned.History = append([]HistoryEntry{}, fresh.History...)
 		planned.Receipts = receipts
 		payload["receipts"] = receipts
+	}
+	inside, outside, err := s.checkChanges(&planned)
+	if err != nil {
+		return nil, err
 	}
 	if err := planned.finish(evidence); err != nil {
 		return nil, err

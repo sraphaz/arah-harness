@@ -40,6 +40,18 @@ type fakeWorkspace map[string]bool
 
 func (w fakeWorkspace) PathKnown(p string) bool { return w[p] }
 
+type fakeChanges struct {
+	baseline *core.Baseline
+	mode     string
+	changed  []string
+}
+
+func (f *fakeChanges) Baseline() (*core.Baseline, error) { return f.baseline, nil }
+func (f *fakeChanges) ChangedSince(*core.Baseline) ([]string, error) {
+	return append([]string{}, f.changed...), nil
+}
+func (f *fakeChanges) ScopeMode() (string, error) { return f.mode, nil }
+
 func wantCode(t *testing.T, err error, code string) {
 	t.Helper()
 	var de *core.DomainError
@@ -202,6 +214,43 @@ func TestConcurrentCompletionIsIdempotent(t *testing.T) {
 	res, err := svc.Complete(id, ev, core.MutateOptions{})
 	if err != nil || !res.Idempotent {
 		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+func TestChecksReevaluateScopeAfterVerification(t *testing.T) {
+	svc := testSvc(t)
+	changes := &fakeChanges{
+		baseline: &core.Baseline{GitHead: "start"},
+		mode:     core.ScopeEnforce,
+		changed:  []string{"backend/a.go"},
+	}
+	v := &blockingVerifier{fakeVerifier: fakeVerifier{exit: map[string]int{"test": 0}}}
+	v.during = func() { changes.changed = []string{"backend/a.go", "gen/out.go"} }
+	svc.Verifier = v
+	svc.Workspace = fakeWorkspace{"backend/a.go": true}
+	svc.Changes = changes
+
+	id := newTask(t, svc, "test")
+	_, err := svc.Complete(id, []string{"backend/a.go updated"}, core.MutateOptions{})
+	wantCode(t, err, "EXECUTION.CHANGES_OUT_OF_SCOPE")
+}
+
+func TestDryRunReturnsOutOfScopeWarnings(t *testing.T) {
+	svc := testSvc(t)
+	svc.Workspace = fakeWorkspace{"backend/a.go": true}
+	svc.Changes = &fakeChanges{
+		baseline: &core.Baseline{GitHead: "start"},
+		mode:     core.ScopeWarn,
+		changed:  []string{"backend/a.go", "gen/out.go"},
+	}
+
+	id := newTask(t, svc)
+	res, err := svc.Complete(id, []string{"backend/a.go updated"}, core.MutateOptions{DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(res.OutOfScope, []string{"gen/out.go"}) {
+		t.Fatalf("out_of_scope=%v", res.OutOfScope)
 	}
 }
 

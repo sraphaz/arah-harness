@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -100,6 +101,16 @@ func buildArahCLI(t *testing.T) string {
 		t.Fatalf("go build ./cmd/arah: %v\n%s", err, out)
 	}
 	return bin
+}
+
+func gitRun(t *testing.T, root string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
 }
 
 func callMCP(t *testing.T, svc *core.TaskService, name string, args map[string]any) envelope.Envelope {
@@ -288,6 +299,84 @@ func TestCompleteDryRunLeavesTaskExecuting(t *testing.T) {
 	}
 	if got.State != core.StateExecuting {
 		t.Fatalf("persisted state mutated: %s", got.State)
+	}
+}
+
+func TestCLICompleteJSONIncludesOutOfScopeWarnings(t *testing.T) {
+	root := copyFixture(t, "valid-minimal")
+	if err := os.WriteFile(filepath.Join(root, "arah.config.yaml"), []byte("version: 1\nverification:\n  scope_check: warn\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "backend.go"), []byte("package backend\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "stray.txt"), []byte("start\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, root, "init", "-q", "-b", "work")
+	gitRun(t, root, "add", "-A")
+	gitRun(t, root, "commit", "-qm", "start")
+
+	bin := buildArahCLI(t)
+	create := exec.Command(bin, "task", "create",
+		"--objective", "warn json",
+		"--paths", "backend.go",
+		"--json",
+		"--target", root,
+	)
+	createOut, err := create.Output()
+	if err != nil {
+		t.Fatalf("cli create: %v\n%s", err, createOut)
+	}
+	var createEnv envelope.Envelope
+	if err := json.Unmarshal(createOut, &createEnv); err != nil {
+		t.Fatalf("create envelope: %v\n%s", err, createOut)
+	}
+	taskID := createEnv.Data.(map[string]any)["task_id"].(string)
+
+	if err := os.WriteFile(filepath.Join(root, "backend.go"), []byte("package backend\n// updated\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "stray.txt"), []byte("changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	run := func(dryRun bool) map[string]any {
+		args := []string{"task", "complete", "--task-id", taskID, "--evidence", "backend.go updated", "--json", "--target", root}
+		if dryRun {
+			args = append(args, "--dry-run")
+		}
+		cmd := exec.Command(bin, args...)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("cli complete dry=%v: %v\nstdout=%s\nstderr=%s", dryRun, err, stdout.Bytes(), stderr.Bytes())
+		}
+		var env envelope.Envelope
+		if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
+			t.Fatalf("complete envelope dry=%v: %v\nstdout=%s\nstderr=%s", dryRun, err, stdout.Bytes(), stderr.Bytes())
+		}
+		data := env.Data.(map[string]any)
+		gotAny, ok := data["out_of_scope"].([]any)
+		if !ok {
+			t.Fatalf("missing out_of_scope in %#v", data)
+		}
+		var got []string
+		for _, v := range gotAny {
+			got = append(got, v.(string))
+		}
+		if !reflect.DeepEqual(got, []string{"stray.txt"}) {
+			t.Fatalf("dry=%v got out_of_scope=%v", dryRun, got)
+		}
+		return data
+	}
+
+	if data := run(true); data["dry_run"] != true {
+		t.Fatalf("dry-run flag missing: %#v", data)
+	}
+	if data := run(false); data["dry_run"] != false {
+		t.Fatalf("persisted flag wrong: %#v", data)
 	}
 }
 

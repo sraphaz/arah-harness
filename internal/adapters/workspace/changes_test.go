@@ -54,6 +54,19 @@ func gitTree(t *testing.T) (tree, *core.TaskService) {
 	return w, &core.TaskService{Store: fsstore.New(w.root), Router: choreography.New(w.root), Verifier: ws, Workspace: ws, Changes: ws}
 }
 
+func gitTreeOnBranch(t *testing.T, branch string) (tree, *core.TaskService) {
+	t.Helper()
+	w := tree{t, t.TempDir()}
+	w.write("a/x.go", "1")
+	w.write("b/y.go", "1")
+	w.write("b/z.go", "1")
+	w.git("init", "-q", "-b", branch)
+	w.git("add", "-A")
+	w.git("commit", "-qm", "start")
+	ws := workspace.New(w.root)
+	return w, &core.TaskService{Store: fsstore.New(w.root), Router: choreography.New(w.root), Verifier: ws, Workspace: ws, Changes: ws}
+}
+
 func start(t *testing.T, svc *core.TaskService, scope string) string {
 	t.Helper()
 	r, err := svc.Create("x", "backend", "", "", core.MutateOptions{AllowedPaths: []string{scope}})
@@ -186,5 +199,65 @@ func TestSubfolderAndNoGit(t *testing.T) {
 	}
 	if b, err := workspace.New(t.TempDir()).Baseline(); b != nil || err != nil {
 		t.Fatalf("%v %v", b, err)
+	}
+}
+
+func TestPublishedDefaultBranchCommitsStillCount(t *testing.T) {
+	w, svc := gitTreeOnBranch(t, "main")
+	w.git("update-ref", "refs/remotes/origin/main", "HEAD")
+	id := start(t, svc, "a/**")
+
+	w.write("a/x.go", "2")
+	w.write("b/y.go", "2")
+	w.git("add", "-A")
+	w.git("commit", "-qm", "task work")
+	w.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+	got := outOfScope(t, func() error {
+		_, err := svc.Complete(id, []string{"a/x.go"}, core.MutateOptions{})
+		return err
+	}())
+	if !reflect.DeepEqual(got, []string{"b/y.go"}) {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestRevertedCommittedChangesDoNotCount(t *testing.T) {
+	w, svc := gitTree(t)
+	id := start(t, svc, "a/**")
+
+	w.write("b/y.go", "2")
+	w.git("add", "b/y.go")
+	w.git("commit", "-qm", "out of scope")
+	w.write("b/y.go", "1")
+	w.git("add", "b/y.go")
+	w.git("commit", "-qm", "revert")
+	w.write("a/x.go", "2")
+
+	if _, err := svc.Complete(id, []string{"a/x.go"}, core.MutateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRebasedCommitsFromBeforeTaskDoNotCount(t *testing.T) {
+	w, svc := gitTree(t)
+	w.git("update-ref", "refs/remotes/origin/main", "HEAD")
+	w.write("b/y.go", "feature before task")
+	w.git("add", "b/y.go")
+	w.git("commit", "-qm", "feature work")
+	id := start(t, svc, "a/**")
+
+	w.git("branch", "-f", "upstream", "refs/remotes/origin/main")
+	w.git("checkout", "-q", "upstream")
+	w.write("c/up.go", "1")
+	w.git("add", "c/up.go")
+	w.git("commit", "-qm", "upstream update")
+	w.git("update-ref", "refs/remotes/origin/main", "upstream")
+	w.git("checkout", "-q", "work")
+	w.git("rebase", "upstream")
+
+	w.write("a/x.go", "2")
+	if _, err := svc.Complete(id, []string{"a/x.go"}, core.MutateOptions{}); err != nil {
+		t.Fatal(err)
 	}
 }

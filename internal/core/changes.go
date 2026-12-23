@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Baseline is the state of the working tree when a task started. It lets Complete
@@ -11,6 +12,10 @@ type Baseline struct {
 	GitHead string `yaml:"git_head" json:"git_head"`
 	// Dirty maps files that already had uncommitted changes to their content hash.
 	Dirty map[string]string `yaml:"dirty,omitempty" json:"dirty,omitempty"`
+	// Files captures the content hash of every visible repo file at task start.
+	Files map[string]string `yaml:"files,omitempty" json:"files,omitempty"`
+	// BranchPatches identifies first-parent commits that were already on the branch.
+	BranchPatches []string `yaml:"branch_patches,omitempty" json:"branch_patches,omitempty"`
 }
 
 // Scope check modes (arah.config.yaml, verification.scope_check).
@@ -84,6 +89,7 @@ func (s *TaskService) overlapping(c *Contract) ([]*Contract, error) {
 	if len(c.History) > 0 {
 		started = c.History[0].At
 	}
+	startedAt, startedOK := parseHistoryAt(started)
 	out := []*Contract{}
 	for _, bucket := range []string{"active", "completed", "blocked"} {
 		list, err := s.Store.List(bucket)
@@ -94,12 +100,32 @@ func (s *TaskService) overlapping(c *Contract) ([]*Contract, error) {
 			if o.TaskID == c.TaskID {
 				continue
 			}
-			if n := len(o.History); bucket == "active" || (n > 0 && o.History[n-1].At > started) {
+			if bucket == "active" {
+				out = append(out, o)
+				continue
+			}
+			if n := len(o.History); n > 0 && endedAfter(o.History[n-1].At, started, startedAt, startedOK) {
 				out = append(out, o)
 			}
 		}
 	}
 	return out, nil
+}
+
+func parseHistoryAt(raw string) (time.Time, bool) {
+	if raw == "" {
+		return time.Time{}, false
+	}
+	at, err := time.Parse(time.RFC3339Nano, raw)
+	return at, err == nil
+}
+
+func endedAfter(ended, started string, startedAt time.Time, startedOK bool) bool {
+	endedAt, endedOK := parseHistoryAt(ended)
+	if startedOK && endedOK {
+		return endedAt.After(startedAt)
+	}
+	return ended > started
 }
 
 func coveredBy(file string, tasks []*Contract) bool {
