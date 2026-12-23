@@ -88,3 +88,17 @@ verification:
   # checks:
   #   - id: test
   #     command: ["npm", "test"]
+
+# Modo automático: o ARAH olha o que mudou e só aparece quando há risco.
+#   documentação        → registra em silêncio
+#   código              → roda verification.required; fala só se falhar
+#   área sensível       → roda os checks e avisa você
+#   teste apagado, regra do ARAH alterada → pergunta ao agente e chama você
+guard:
+  mode: enforce           # enforce | observe (só registra) | off
+  max_attempts: 2         # quantas vezes devolve ao agente antes de chamar você
+  # Sem esta lista, valem padrões por nome: pagamento, login, senha, migration, deploy…
+  # sensitive:
+  #   - id: pagamentos
+  #     paths: ["src/pagamentos/**", "**/*pix*"]
+  #     checks: [test-pagamentos]   # extras, declarados em verification.checks

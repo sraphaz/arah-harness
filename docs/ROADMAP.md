@@ -13,9 +13,10 @@
 - **Done** `arah install` / `update` / `integrate` em Go; hooks do Claude Code sem PowerShell
 - **Done** benchmark com e sem ARAH (tarefas e runner)
 - **Done** primeiro piloto do benchmark: empate, e nenhum agente usou o ARAH
-- **Next** tornar o fluxo difícil de pular (hook que cobra a tarefa ao encerrar a sessão) e repetir o benchmark com tarefas mais difíceis
+- **Done (0.8)** modo automático no Claude Code e no CI ([GUARD.md](GUARD.md), [ADR-006](adr/006-automatic-guard.md))
+- **Next** repetir o benchmark com o modo automático e tarefas mais difíceis
 - **Done (0.7)** uso diário sem PowerShell: `validate`, `gates`, `domain sync`, `export-graph`, `skill`, `hooks`
-- **Next** hooks do Cursor em Go
+- **Next** hooks do Cursor em Go, com o modo automático
 - **Next** `discover`, `organism`, `evolve` e `regenerate` em Go
 - **Later** `.ps1` só repassam a chamada ao binário por uma versão; depois saem do kernel
 

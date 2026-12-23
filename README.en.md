@@ -36,6 +36,7 @@ On Windows, download `arah-windows-amd64.exe` from the [Release](https://github.
 cd my-project
 arah install --minimal
 arah integrate claude     # or: arah integrate cursor
+arah integrate ci         # the same rule on pull requests
 ```
 
 **3. Declare a check** in `arah.config.yaml`. Only people define the command; the agent refers to the `id`.
@@ -48,7 +49,18 @@ verification:
       command: ["npm", "test"]
 ```
 
-**4. Create and complete a task.** Your agent does the same over MCP.
+**4. Work as usual.** In Claude Code, ARAH looks at what changed when the agent finishes:
+
+| Change | What ARAH does |
+|---|---|
+| None, or documentation only | stays silent |
+| Code | runs the checks and speaks only if they fail |
+| Payments, login, database, deploy | runs the checks and asks for your review |
+| Deleted test, changed ARAH rule | questions the agent and calls you |
+
+`arah guard report` shows how often this caught something. Areas, limits and CI: [automatic guard](docs/GUARD.md) (Portuguese).
+
+**5. Optional: tasks with an agreed scope.** For larger work, or other agents through MCP.
 
 ```console
 $ arah task create -objective "Fix greeting" -paths "src/**"
@@ -93,14 +105,15 @@ flowchart LR
 
 **We have not proved that yet.** In the first [pilot](benchmarks/results/2026-12-23-pilot/README.md), with 10 small tasks, agents solved 10 of 10 with and without ARAH. None of the agents with ARAH actually used it: an instruction in `AGENTS.md` was not enough.
 
-What tests do prove is the mechanism: when a task goes through ARAH, false evidence, failing checks and out-of-scope changes are stopped. Next, we will make the flow hard to skip and repeat with harder tasks. Method and code: [benchmark](benchmarks/README.md).
+What tests do prove is the mechanism: when a task goes through ARAH, false evidence, failing checks and out-of-scope changes are stopped. That is why 0.8 added the automatic guard, which does not depend on the agent choosing to use it. The benchmark still has to be repeated with it and with harder tasks. Method and code: [benchmark](benchmarks/README.md).
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `arah install` · `update` · `doctor` | install, update and check |
-| `arah integrate claude\|cursor` | register MCP (and hooks, for Claude Code) |
+| `arah integrate claude\|cursor\|ci` | register MCP (and the automatic guard, for Claude Code) or create the workflow |
+| `arah guard ci` · `arah guard report` | check a pull request · show what the guard caught |
 | `arah task create\|status\|complete\|block\|timeline\|context` | task lifecycle |
 | `arah evidence graph\|explain\|verify` | evidence and receipts |
 | `arah domain sync` · `export-graph` | generate domain agents and the agent graph |

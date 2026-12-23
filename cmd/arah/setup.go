@@ -58,17 +58,17 @@ func emitReport(root, verb string, rep *install.Report, err error, jsonOut bool)
 		fmt.Printf("  note: %s\n", n)
 	}
 	if verb == "install" {
-		fmt.Print("\nNext:\n  1. Declare a check in arah.config.yaml (verification.checks)\n  2. arah integrate claude   (or cursor)\n  3. arah task create -objective \"…\" -paths \"src/**\"\n")
+		fmt.Print("\nNext:\n  1. Declare a check in arah.config.yaml (verification.checks)\n  2. arah integrate claude   (automatic guard) and arah integrate ci\n  3. arah task create -objective \"…\" -paths \"src/**\"\n")
 	}
 	return 0
 }
 
 func runIntegrate(root string, args []string, jsonOut bool) int {
 	sub := stripGlobalFlags(args)
-	if len(sub) != 1 {
-		return failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, "usage: arah integrate <claude|cursor> [-target path]", nil))
+	if len(sub) == 0 {
+		return failEnv(jsonOut, envelope.Fail(envelope.CodeUsage, "usage: arah integrate <claude|cursor|ci> [-target path]", nil))
 	}
-	files, err := install.Integrate(root, sub[0])
+	files, err := install.Integrate(root, sub[0], installOptions(root, args))
 	if err != nil {
 		return failEnv(jsonOut, envelope.Fail("INTEGRATE.FAILED", err.Error(), nil))
 	}
@@ -79,6 +79,29 @@ func runIntegrate(root string, args []string, jsonOut bool) int {
 	return 0
 }
 
+// worktreeOf returns the top of the git tree around dir when it has the harness.
+func worktreeOf(dir string) string {
+	for dir != "" {
+		if _, err := os.Stat(filepath.Join(dir, ".arah-version")); err == nil {
+			if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+				return dir
+			}
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			break
+		}
+		dir = up
+	}
+	return ""
+}
+
+func sameDir(a, b string) bool {
+	x, errA := os.Stat(a)
+	y, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(x, y)
+}
+
 // runHook records a client session event. It is fail-open: telemetry must never
 // stop the agent. Prompts, commands and file contents are not stored.
 func runHook(root string, in io.Reader) int {
@@ -87,6 +110,10 @@ func runHook(root string, in io.Reader) int {
 		Event     string `json:"hook_event_name"`
 		Cwd       string `json:"cwd"`
 		ToolName  string `json:"tool_name"`
+		Active    bool   `json:"stop_hook_active"`
+		Tasks     []struct {
+			Type string `json:"type"`
+		} `json:"background_tasks"`
 		ToolInput struct {
 			FilePath     string `json:"file_path"`
 			NotebookPath string `json:"notebook_path"`
@@ -100,6 +127,22 @@ func runHook(root string, in io.Reader) int {
 	}
 	if _, err := os.Stat(filepath.Join(root, ".arah-version")); err != nil {
 		return 0 // not a harness repository
+	}
+	switch h.Event {
+	case "SessionStart":
+		_ = sessionGuard(root, h.SessionID).Start()
+	case "Stop":
+		for _, t := range h.Tasks {
+			if t.Type == "subagent" || t.Type == "workflow" {
+				return 0 // agents still work; the turn that collects them is evaluated
+			}
+		}
+		roots := []string{root}
+		if top := worktreeOf(h.Cwd); top != "" && !sameDir(top, root) {
+			roots = append(roots, top) // a worktree created during the session
+		}
+		guardStop(roots, h.SessionID, h.Active)
+		return 0
 	}
 	kinds := map[string]string{"SessionStart": "session.started", "SessionEnd": "session.ended", "PostToolUse": "tool.used"}
 	kind, ok := kinds[h.Event]

@@ -1,0 +1,50 @@
+# ARAH guard — a mesma regra do modo automático, para qualquer agente ou pessoa.
+# Para valer de fato, marque "arah-guard" como check obrigatório na proteção da main.
+#
+# Um PR pode alterar este arquivo: proteja .github/workflows/ com CODEOWNERS (docs/GUARD.md
+# em github.com/sraphaz/arah-harness).
+#
+# Testes apagados ou regras do ARAH alteradas exigem o rótulo "arah-approved" no PR.
+# Quem tem permissão de escrita consegue pôr o rótulo: ele registra uma decisão, não
+# impede um agente que use a sua conta.
+name: ARAH Guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  arah-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Prepare aqui o que os seus checks precisam. Exemplos:
+      # - uses: actions/setup-node@v4
+      #   with: { node-version: 22, cache: npm }
+      # - run: npm ci
+
+      - name: Install arah
+        env:
+          VERSION: v{{HARNESS_VERSION}}
+        run: |
+          set -euo pipefail
+          url="https://github.com/sraphaz/arah-harness/releases/download/$VERSION"
+          mkdir -p "$RUNNER_TEMP/arah" && cd "$RUNNER_TEMP/arah"
+          curl -fsSLO "$url/arah-linux-amd64"
+          curl -fsSLO "$url/SHA256SUMS.txt"
+          grep ' arah-linux-amd64$' SHA256SUMS.txt | sha256sum --check
+          mv arah-linux-amd64 arah && chmod +x arah
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Guard
+        env:
+          BASE: origin/${{ github.base_ref }}
+          APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'arah-approved') }}
+        run: arah guard ci -base "$BASE" --approved="$APPROVED"

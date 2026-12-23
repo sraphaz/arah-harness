@@ -1,18 +1,24 @@
 package install
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/sraphaz/arah-harness/internal/kernel"
 )
 
+// StopHookTimeout is how long Claude Code waits for the checks when the agent stops.
+const StopHookTimeout = 30 * time.Minute
+
 // Integrate registers the MCP server (and, for Claude Code, session hooks) in the
 // client's project files. Existing settings are merged, never replaced.
-func Integrate(target, client string) ([]string, error) {
+func Integrate(target, client string, o Options) ([]string, error) {
 	server := map[string]any{"command": "arah", "args": []any{"mcp", "serve"}}
 	switch client {
 	case "claude":
@@ -25,6 +31,21 @@ func Integrate(target, client string) ([]string, error) {
 			return nil, err
 		}
 		return []string{".mcp.json", ".claude/settings.json"}, nil
+	case "ci":
+		raw, err := fs.ReadFile(o.Assets, "templates/github/workflows/arah-guard.yml")
+		if err != nil {
+			return nil, err
+		}
+		rep := &Report{}
+		o.Target = target
+		const file = ".github/workflows/arah-guard.yml"
+		if err := o.write(rep, file, bytes.ReplaceAll(raw, []byte("{{HARNESS_VERSION}}"), []byte(o.Version)), o.Force); err != nil {
+			return nil, err
+		}
+		if len(rep.Kept) > 0 {
+			return nil, fmt.Errorf("%s already exists; use --force to replace it", file)
+		}
+		return rep.Written, nil
 	case "cursor":
 		if err := mergeJSON(target, ".cursor/mcp.json", func(m map[string]any) error {
 			return setServer(m, server)
@@ -33,7 +54,7 @@ func Integrate(target, client string) ([]string, error) {
 		}
 		return []string{".cursor/mcp.json"}, nil
 	}
-	return nil, fmt.Errorf("unknown client %q (use claude or cursor)", client)
+	return nil, fmt.Errorf("unknown client %q (use claude, cursor or ci)", client)
 }
 
 func setServer(m, server map[string]any) error {
@@ -53,7 +74,7 @@ func addClaudeHooks(m map[string]any) error {
 		return err
 	}
 	for event, matcher := range map[string]string{
-		"SessionStart": "", "SessionEnd": "", "PostToolUse": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+		"SessionStart": "", "SessionEnd": "", "Stop": "", "PostToolUse": "Edit|Write|MultiEdit|NotebookEdit|Bash",
 	} {
 		list, ok := hooks[event].([]any)
 		if hooks[event] != nil && !ok {
@@ -62,7 +83,11 @@ func addClaudeHooks(m map[string]any) error {
 		if raw, _ := json.Marshal(list); strings.Contains(string(raw), `"arah hook"`) {
 			continue
 		}
-		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "arah hook", "timeout": 10}}}
+		timeout := 10
+		if event == "Stop" {
+			timeout = int(StopHookTimeout.Seconds())
+		}
+		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "arah hook", "timeout": timeout}}}
 		if matcher != "" {
 			entry["matcher"] = matcher
 		}

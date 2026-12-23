@@ -199,3 +199,23 @@ func (r *Repo) ScopeMode() (string, error) {
 		return "", configError("verification.scope_check must be enforce, warn or off")
 	}
 }
+
+// Fingerprint identifies the current content of files.
+func (r *Repo) Fingerprint(files []string) string {
+	h := sha256.New()
+	for _, f := range files {
+		fmt.Fprintf(h, "%s\x00%s\x00", f, r.hash(f))
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// At returns the content of a file, relative to Root, in a commit.
+func (r *Repo) At(rev, rel string) (string, bool) {
+	cmd := exec.Command("git", "show", rev+":./"+rel)
+	cmd.Dir = r.Root
+	out, err := cmd.Output()
+	return string(out), err == nil
+}
+
+// ForkPoint returns the commit where HEAD left rev, or "" without common history.
+func (r *Repo) ForkPoint(rev string) string { return r.git("merge-base", rev, "HEAD") }
