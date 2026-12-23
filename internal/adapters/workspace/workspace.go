@@ -37,7 +37,20 @@ const (
 )
 
 // Repo runs declared checks and inspects files under Root.
-type Repo struct{ Root string }
+type Repo struct {
+	Root string
+	// config replaces arah.config.yaml when set.
+	config []byte
+}
+
+// WithConfig returns a copy that reads its checks from config instead of the working
+// tree, so work under review cannot change the rules that judge it.
+func (r *Repo) WithConfig(config []byte) *Repo {
+	if config == nil {
+		config = []byte{}
+	}
+	return &Repo{Root: r.Root, config: config}
+}
 
 // New returns a workspace adapter rooted at root.
 func New(root string) *Repo { return &Repo{Root: root} }
@@ -63,7 +76,10 @@ func configError(msg string) error {
 
 func (r *Repo) load() (*config, map[string]check, error) {
 	var cfg config
-	raw, err := os.ReadFile(filepath.Join(r.Root, "arah.config.yaml"))
+	raw, err := r.config, error(nil)
+	if raw == nil {
+		raw, err = os.ReadFile(filepath.Join(r.Root, "arah.config.yaml"))
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return &cfg, nil, nil
 	}

@@ -4,6 +4,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+### Added
+
+- **Modo automático** — no Claude Code, o ARAH olha o diff quando o agente termina, roda os checks
+  se o risco pedir e devolve a falha ao agente; sem mudança ou só com documentação, fica em silêncio
+  ([docs/GUARD.md](docs/GUARD.md))
+- **`arah guard ci`** e **`arah integrate ci`** — a mesma regra no pull request, com as regras da branch de destino
+- **`arah guard report`** — quantas vezes o ARAH agiu e quantas falhas o agente corrigiu depois do aviso
+- **`guard:` em `arah.config.yaml`** — modo, tentativas, áreas sensíveis
+
+### Changed
+
+- **`AGENTS.md` instalado** ficou com poucas linhas; tarefas explícitas são opcionais
+- Quem já usa `arah integrate claude` precisa executá-lo de novo para ganhar o modo automático
+
 ## [0.7.0] - 2026-12-23
 
 ### Added

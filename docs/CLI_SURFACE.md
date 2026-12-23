@@ -48,6 +48,8 @@ Módulo raiz `github.com/sraphaz/arah-harness` · binário [`cmd/arah`](../cmd/a
 | `arah hooks install [--force]` | Porta `install-hooks` |
 | `arah version [--json]` | versão do arquivo `VERSION` (fonte única, ex.: `0.5.0`) |
 | `arah task create\|status\|complete\|block\|timeline` | Execution Control via `internal/core` + SQLite |
+| `arah guard ci -base REF [--approved]` | Modo automático no pull request; exit 1 = bloqueado ([GUARD.md](GUARD.md)) |
+| `arah guard report [-days N]` | O que o modo automático pegou |
 | `arah evidence graph` | Evidence Graph determinístico (H-18) |
 | `arah mcp serve` | MCP stdio — ver [mcp-tool-contract.md](architecture/mcp-tool-contract.md) |
 | `arah kernel sync\|verify\|install` | H-15 — gera/verifica `kernel/` + embed zip; install sem checkout |

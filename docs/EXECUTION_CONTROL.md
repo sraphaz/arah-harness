@@ -1,5 +1,7 @@
 # Execution Control Protocol
 
+> Tarefas explícitas são opcionais desde o 0.8. No dia a dia, o [modo automático](GUARD.md) confere o diff sozinho.
+
 **Versão:** 1.0 · **Spec:** [`docs/specs/arah-execution-control.spec.yaml`](specs/arah-execution-control.spec.yaml)
 
 ## Problema resolvido

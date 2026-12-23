@@ -15,6 +15,7 @@ ou compile com Go: `go install github.com/sraphaz/arah-harness/cmd/arah@latest`.
 cd meu-projeto
 arah install --minimal      # não sobrescreve arquivos existentes
 arah integrate claude       # ou: arah integrate cursor
+arah integrate ci           # guard no pull request (docs/GUARD.md)
 arah doctor
 ```
 
@@ -23,7 +24,7 @@ arah doctor
 
 | Precisa de PowerShell 7 (`pwsh`) | Não precisa |
 |---|---|
-| `discover`, `organism`, `evolve`, `regenerate`, `metrics`, `release cut`, hooks do Cursor, workflow `agents-validate` (o runner do GitHub já tem) | `install`, `update`, `integrate`, `task`, `evidence`, `events`, `mcp serve`, `doctor`, `sync-check`, `validate`, `gates`, `domain sync`, `export-graph`, `skill`, `hooks install` |
+| `discover`, `organism`, `evolve`, `regenerate`, `metrics`, `release cut`, hooks do Cursor, workflow `agents-validate` (o runner do GitHub já tem) | `install`, `update`, `integrate`, `guard`, `task`, `evidence`, `events`, `mcp serve`, `doctor`, `sync-check`, `validate`, `gates`, `domain sync`, `export-graph`, `skill`, `hooks install` |
 
 ---
 
@@ -109,9 +110,9 @@ powershell -ExecutionPolicy Bypass -File $env:ARAH_HARNESS_PATH\cli\arah.ps1 ins
 ```yaml
 harness:
   source: sraphaz/arah-harness
-  version: "0.7.0"
+  version: "0.8.0"
   repository: https://github.com/sraphaz/arah-harness
-  release: v0.7.0
+  release: v0.8.0
 
 project:
   name: meu-projeto

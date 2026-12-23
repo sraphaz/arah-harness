@@ -199,3 +199,12 @@ func (r *Repo) ScopeMode() (string, error) {
 		return "", configError("verification.scope_check must be enforce, warn or off")
 	}
 }
+
+// Fingerprint identifies the current content of files.
+func (r *Repo) Fingerprint(files []string) string {
+	h := sha256.New()
+	for _, f := range files {
+		fmt.Fprintf(h, "%s\x00%s\x00", f, r.hash(f))
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}

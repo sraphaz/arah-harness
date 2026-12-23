@@ -75,4 +75,22 @@ arah skill run run-tests -area backend
 # Um manifest quebrado precisa ser barrado.
 printf 'id: broken\n' > .agents/broken.agent.yaml
 if arah validate manifests; then echo "FAIL: accepted a broken manifest"; exit 1; fi
+rm .agents/broken.agent.yaml
+
+# Modo automático: o que o Claude Code envia ao hook, sem nenhuma ação do agente.
+git add -A && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm base
+awk '/^  required: \[\]/ { print "  required: [whitespace]"; next } { print }' arah.config.yaml > cfg.tmp && mv cfg.tmp arah.config.yaml
+git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qam check
+hook() { printf '{"session_id":"s1","hook_event_name":"%s","stop_hook_active":%s}' "$1" "${2:-false}" | arah hook; }
+hook SessionStart
+[ -z "$(hook Stop)" ] || { echo "FAIL: spoke without changes"; exit 1; }
+echo "notes" > notes.md
+[ -z "$(hook Stop)" ] || { echo "FAIL: spoke about documentation"; exit 1; }
+printf 'hello   \n' > src/app.txt.go # espaço no fim da linha: o check falha
+git add -N src/app.txt.go
+hook Stop | grep '"decision":"block"'
+printf 'hello\n' > src/app.txt.go
+[ -z "$(hook Stop true)" ] || { echo "FAIL: spoke after the fix"; exit 1; }
+arah guard report | tee .arah/local/report.txt
+grep -q "fixed after the warning: 1" .arah/local/report.txt
 echo "quickstart: OK"

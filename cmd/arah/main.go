@@ -89,6 +89,8 @@ func main() {
 		os.Exit(runUpdate(root, args, jsonOut))
 	case "integrate":
 		os.Exit(runIntegrate(root, args, jsonOut))
+	case "guard":
+		os.Exit(runGuard(root, args, jsonOut))
 	case "hook":
 		os.Exit(runHook(root, os.Stdin))
 	case "events":
@@ -552,7 +554,7 @@ func usage() {
 
 Start here:
   arah install [-target path] [-name project] [--minimal] [--force]
-  arah integrate claude|cursor [-target path]
+  arah integrate claude|cursor|ci [-target path]
   arah task create -objective "…" [-paths "src/**"] [-verify CHECK_ID]
   arah task complete -task-id ID -evidence "docs/x.md updated"
 
@@ -567,6 +569,8 @@ All commands:
   arah task timeline -task-id ID [--json]
   arah task context -task-id ID [-budget minimal|standard|full] [--json]
   arah evidence graph|explain|verify [-task-id ID] [--json]
+  arah guard ci -base REF [--approved] [--json]
+  arah guard report [-days 14] [--json]
   arah events [-limit N] [--json]
   arah update [-target path] [--force]
   arah economy context-compare [-task-id ID] [--json]

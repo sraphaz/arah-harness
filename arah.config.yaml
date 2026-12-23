@@ -2,9 +2,9 @@
 version: 1
 harness:
   source: sraphaz/arah-harness
-  version: "0.7.0"
+  version: "0.8.0"
   repository: https://github.com/sraphaz/arah-harness
-  release: v0.7.0
+  release: v0.8.0
 
 project:
   name: arah-harness
@@ -100,3 +100,12 @@ verification:
       command: ["go", "test", "./..."]
     - id: kernel
       command: ["go", "run", "./cmd/arah", "kernel", "verify"]
+
+# Modo automático (docs/GUARD.md)
+guard:
+  mode: enforce
+  sensitive:
+    - id: release
+      paths: [".github/workflows/**", "VERSION", "scripts/agents/cut-release.ps1"]
+    - id: guard
+      paths: ["internal/guard/**", "internal/core/verification.go", "internal/core/changes.go"]

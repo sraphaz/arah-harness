@@ -36,6 +36,7 @@ No Windows, baixe `arah-windows-amd64.exe` do [Release](https://github.com/sraph
 cd meu-projeto
 arah install --minimal
 arah integrate claude     # ou: arah integrate cursor
+arah integrate ci         # a mesma regra no pull request
 ```
 
 **3. Declare um check** em `arah.config.yaml`. Só pessoas definem o comando; o agente cita o `id`.
@@ -48,7 +49,18 @@ verification:
       command: ["npm", "test"]
 ```
 
-**4. Crie e conclua uma tarefa.** Seu agente faz o mesmo pelo MCP.
+**4. Trabalhe normalmente.** No Claude Code, o ARAH olha o que mudou quando o agente termina:
+
+| Mudança | O que o ARAH faz |
+|---|---|
+| Nenhuma, ou só documentação | fica em silêncio |
+| Código | roda os checks e só fala se falharem |
+| Pagamento, login, banco, deploy | roda os checks e pede sua revisão |
+| Teste apagado, regra do ARAH alterada | questiona o agente e chama você |
+
+`arah guard report` mostra quantas vezes isso pegou algo. Áreas, limites e CI: [modo automático](docs/GUARD.md).
+
+**5. Opcional: tarefas com escopo combinado.** Para trabalhos maiores, ou outros agentes via MCP.
 
 ```console
 $ arah task create -objective "Corrigir saudação" -paths "src/**"
@@ -93,14 +105,15 @@ flowchart LR
 
 **Ainda não provamos que sim.** No primeiro [piloto](benchmarks/results/2026-12-23-pilot/README.md), com 10 tarefas pequenas, os agentes acertaram 10 de 10 com e sem ARAH. Nenhum dos agentes com ARAH chegou a usá-lo: só a instrução no `AGENTS.md` não bastou.
 
-O que está provado por testes é o mecanismo: quando a tarefa passa pelo ARAH, evidência falsa, check que falha e mudança fora do escopo são barrados. O próximo passo é tornar o fluxo difícil de pular e repetir com tarefas mais difíceis. Método e código: [benchmark](benchmarks/README.md).
+O que está provado por testes é o mecanismo: quando a tarefa passa pelo ARAH, evidência falsa, check que falha e mudança fora do escopo são barrados. Por isso o 0.8 trouxe o modo automático, que não depende da iniciativa do agente. Falta repetir o benchmark com ele e com tarefas mais difíceis. Método e código: [benchmark](benchmarks/README.md).
 
 ## Comandos
 
 | Comando | Função |
 |---|---|
 | `arah install` · `update` · `doctor` | instala, atualiza e confere |
-| `arah integrate claude\|cursor` | registra o MCP (e hooks, no Claude Code) |
+| `arah integrate claude\|cursor\|ci` | registra o MCP (e o modo automático, no Claude Code) ou cria o workflow |
+| `arah guard ci` · `arah guard report` | confere um pull request · mostra o que o modo automático pegou |
 | `arah task create\|status\|complete\|block\|timeline\|context` | ciclo da tarefa |
 | `arah evidence graph\|explain\|verify` | evidência e recibos |
 | `arah domain sync` · `export-graph` | gera agentes de domínio e o grafo de agentes |

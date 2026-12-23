@@ -117,7 +117,7 @@ func TestIntegrateMergesSettings(t *testing.T) {
 	write(t, dir, ".mcp.json", `{"mcpServers":{"other":{"command":"x"}}}`)
 	write(t, dir, ".claude/settings.json", `{"model":"m","hooks":{"PostToolUse":[{"hooks":[]}]}}`)
 	for i := 0; i < 2; i++ { // idempotent
-		if _, err := install.Integrate(dir, "claude"); err != nil {
+		if _, err := install.Integrate(dir, "claude", opts(dir)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -132,11 +132,11 @@ func TestIntegrateMergesSettings(t *testing.T) {
 	if err := json.Unmarshal([]byte(read(t, dir, ".claude/settings.json")), &s); err != nil {
 		t.Fatal(err)
 	}
-	if s.Model != "m" || len(s.Hooks["PostToolUse"]) != 2 || len(s.Hooks["SessionStart"]) != 1 {
+	if s.Model != "m" || len(s.Hooks["PostToolUse"]) != 2 || len(s.Hooks["SessionStart"]) != 1 || len(s.Hooks["Stop"]) != 1 {
 		t.Fatalf("%+v", s)
 	}
 	write(t, dir, ".cursor/mcp.json", "{broken")
-	if _, err := install.Integrate(dir, "cursor"); err == nil || read(t, dir, ".cursor/mcp.json") != "{broken" {
+	if _, err := install.Integrate(dir, "cursor", opts(dir)); err == nil || read(t, dir, ".cursor/mcp.json") != "{broken" {
 		t.Fatal("invalid JSON must be left unchanged")
 	}
 }
@@ -155,7 +155,7 @@ func TestRefusesSymlinks(t *testing.T) {
 	}
 	dir := t.TempDir()
 	_ = os.Symlink(outside, filepath.Join(dir, ".claude"))
-	if _, err := install.Integrate(dir, "claude"); err == nil {
+	if _, err := install.Integrate(dir, "claude", opts(dir)); err == nil {
 		t.Error("wrote through .claude")
 	}
 	if left, _ := os.ReadDir(outside); len(left) != 0 {
