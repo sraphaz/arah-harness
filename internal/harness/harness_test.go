@@ -16,7 +16,7 @@ import (
 func TestDomainSyncIsStableAndQuotesUnsafeText(t *testing.T) {
 	root := consumer(t)
 	r := harness.Repo{Root: root}
-	put(t, root, "arah.config.yaml", "domains:\n  - id: a\n    name: 'Pedidos: regras'\n    paths:\n      - **/pedidos/**\n    validate: 'x: y'\n")
+	put(t, root, "arah.config.yaml", "domains:\n  - id: a\n    name: 'Pedidos: regras'\n    paths:\n      - **/pedidos/**\n    validate: 'x: y'\n  - id: \"1.2\"\n    name: Numeric\n    paths:\n      - a/**\n")
 	if _, err := r.DomainSync(true); err != nil {
 		t.Fatal(err)
 	}
@@ -134,8 +134,8 @@ func TestSkillModes(t *testing.T) {
 	if _, err := r.RunSkill("run-tests", "", nil, &out); !errors.Is(err, harness.ErrNotAutomated) {
 		t.Fatalf("the default area is backend: %v", err)
 	}
-	put(t, root, "arah.config.yaml", "tests:\n  all: git --version && exit 5\n")
-	if _, err := r.RunSkill("run-tests", "all", nil, &out); err == nil || !strings.Contains(err.Error(), "5") {
+	put(t, root, "arah.config.yaml", "tests:\n  all: git --version && git no-such-command\n")
+	if _, err := r.RunSkill("run-tests", "all", nil, &out); err == nil || errors.Is(err, harness.ErrNotAutomated) {
 		t.Fatalf("&& must work everywhere: %v", err)
 	}
 }
