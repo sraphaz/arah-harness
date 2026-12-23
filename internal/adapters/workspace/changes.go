@@ -158,10 +158,26 @@ func (r *Repo) committedSince(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Reverted edits, and commits from before the task that a rebase rewrote, end with
+	// the content the task started from. Only a real difference counts.
+	var differs map[string]bool
+	if base != "" {
+		now, err := r.gitZ("diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--")
+		if err != nil {
+			return nil, err
+		}
+		differs = map[string]bool{}
+		for _, f := range now {
+			differs[f] = true
+		}
+	}
 	prefix := r.git("rev-parse", "--show-prefix")
 	var out []string
 	for _, f := range files {
-		if f = local(prefix, strings.TrimSpace(f)); f != "" && !harnessState(f) {
+		if f = strings.TrimSpace(f); differs != nil && !differs[f] {
+			continue
+		}
+		if f = local(prefix, f); f != "" && !harnessState(f) {
 			out = append(out, f)
 		}
 	}

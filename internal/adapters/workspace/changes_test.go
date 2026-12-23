@@ -144,6 +144,30 @@ func TestOtherPeoplesWorkIsNotAViolation(t *testing.T) {
 	}
 }
 
+func TestRevertAndRebaseAreNotChanges(t *testing.T) {
+	w, svc := gitTree(t)
+	w.git("branch", "trunk")
+	w.write("b/before.go", "work from before the task")
+	w.git("add", "-A")
+	w.git("commit", "-qm", "before")
+	id := start(t, svc, "a/**")
+	w.write("b/z.go", "oops")
+	w.git("commit", "-qam", "out of scope")
+	w.git("revert", "--no-edit", "HEAD")
+
+	w.git("checkout", "-q", "trunk")
+	w.write("c/other.go", "1")
+	w.git("add", "-A")
+	w.git("commit", "-qm", "trunk moved")
+	w.git("update-ref", "refs/remotes/origin/main", "trunk")
+	w.git("checkout", "-q", "work")
+	w.git("rebase", "-q", "trunk")
+	w.write("a/x.go", "2")
+	if _, err := svc.Complete(id, []string{"a/x.go"}, core.MutateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestScopeModes(t *testing.T) {
 	w, svc := gitTree(t)
 	try := func(mode string) (*core.MutationResult, error) {

@@ -81,8 +81,9 @@ No `complete`, ele compara com o `git`: commits novos, alterações e arquivos n
 - As mudanças no escopo ficam em `result.changed_files`.
 
 `verification.scope_check` aceita `enforce` (padrão), `warn` ou `off`. Limites: arquivos
-ignorados pelo `.gitignore` não aparecem, sem git não há comparação, e tarefas concluídas
-pelo CLI PowerShell não passam por ela.
+ignorados pelo `.gitignore` não aparecem; sem git não há comparação; tarefas concluídas pelo
+CLI PowerShell não passam por ela; commits enviados direto para `origin/main` durante a tarefa
+não contam (proteja a branch); arquivos gerados pelos checks também não.
 
 ### Checks e recibos
 

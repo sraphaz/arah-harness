@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Baseline is the state of the working tree when a task started. It lets Complete
@@ -80,9 +81,9 @@ func (s *TaskService) checkChanges(c *Contract) (inside, outside []string, err e
 // overlapping returns other tasks that ran at the same time: in a shared working
 // tree their files are not this task's violation.
 func (s *TaskService) overlapping(c *Contract) ([]*Contract, error) {
-	started := ""
+	started := time.Time{}
 	if len(c.History) > 0 {
-		started = c.History[0].At
+		started = historyTime(c.History[0])
 	}
 	out := []*Contract{}
 	for _, bucket := range []string{"active", "completed", "blocked"} {
@@ -94,12 +95,17 @@ func (s *TaskService) overlapping(c *Contract) ([]*Contract, error) {
 			if o.TaskID == c.TaskID {
 				continue
 			}
-			if n := len(o.History); bucket == "active" || (n > 0 && o.History[n-1].At > started) {
+			if n := len(o.History); bucket == "active" || (n > 0 && historyTime(o.History[n-1]).After(started)) {
 				out = append(out, o)
 			}
 		}
 	}
 	return out, nil
+}
+
+func historyTime(h HistoryEntry) time.Time {
+	t, _ := time.Parse(time.RFC3339Nano, h.At)
+	return t
 }
 
 func coveredBy(file string, tasks []*Contract) bool {

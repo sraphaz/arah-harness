@@ -331,6 +331,7 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 	if err := planned.checkEvidence(evidence, s.Workspace, len(checks) > 0); err != nil {
 		return nil, err
 	}
+	// Before the checks on purpose: files a declared check writes are not the agent's work.
 	inside, outside, err := s.checkChanges(&planned)
 	if err != nil {
 		return nil, err
@@ -343,7 +344,7 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 			}
 		}
 		res := resultOf(&planned, "dry-run:"+path, before, snapContract(&planned), opts, false)
-		res.PendingChecks = checks
+		res.PendingChecks, res.OutOfScope = checks, outside
 		return res, nil
 	}
 	if len(checks) > 0 {
