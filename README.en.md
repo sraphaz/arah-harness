@@ -101,14 +101,17 @@ We have not published a result yet. The [benchmark](benchmarks/README.md) is rea
 | `arah integrate claude\|cursor` | register MCP (and hooks, for Claude Code) |
 | `arah task create\|status\|complete\|block\|timeline\|context` | task lifecycle |
 | `arah evidence graph\|explain\|verify` | evidence and receipts |
+| `arah domain sync` · `export-graph` | generate domain agents and the agent graph |
+| `arah validate` · `gates` · `sync-check` | check manifests, specs, secrets and the installed kernel |
+| `arah skill list\|run` · `hooks install` | project skills and pre-commit |
 | `arah events` | latest session and task events |
 | `arah mcp serve` | MCP server over stdio |
 
-With `--json`, commands answer in a stable envelope for automation.
+With `--json`, commands answer in a stable envelope for automation. Exit code `3` means "nothing was checked", so it cannot pass for success. No command in this table needs PowerShell; CI proves it on a Linux image without it.
 
 ## Advanced: TechOrganism
 
-Once the basics run, ARAH can also observe the repository and **propose** changes to its own setup: `discover` detects the stack and domains, `organism bootstrap` generates agents and signal channels, `evolve` suggests adjustments from history, and `regenerate` updates everything at once. Nothing is applied by itself; proposals land in `docs/_meta/` for review in a pull request. These commands still use the PowerShell CLI (`cli/arah.ps1`, with `pwsh` on Linux and macOS).
+Once the basics run, ARAH can also observe the repository and **propose** changes to its own setup: `discover` detects the stack and domains, `organism bootstrap` generates agents and signal channels, `evolve` suggests adjustments from history, and `regenerate` updates everything at once. Nothing is applied by itself; proposals land in `docs/_meta/` for review in a pull request. Only this part and the Cursor hooks still use the PowerShell CLI (`cli/arah.ps1`, with `pwsh` on Linux and macOS).
 
 ## More
 

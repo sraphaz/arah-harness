@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARAH Harness pre-commit — lightweight local enforcement
-# Installed by: powershell -File cli/arah.ps1 hooks install
+# Installed by: arah hooks install
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -18,7 +18,15 @@ if git diff --cached -U0 | grep -Eiq '(api[_-]?key|password|secret|token)\s*[=:]
   exit 1
 fi
 
-# Prefer PowerShell gates when available
+# The arah binary works everywhere; PowerShell is the fallback
+if command -v arah >/dev/null 2>&1 && arah help 2>/dev/null | grep -q 'arah validate'; then
+  arah validate manifests || {
+    echo "ARAH pre-commit: arah validate failed"
+    exit 1
+  }
+  exit 0
+fi
+
 if command -v pwsh >/dev/null 2>&1; then
   PWSH=pwsh
 elif command -v powershell >/dev/null 2>&1; then

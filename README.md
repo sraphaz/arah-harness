@@ -101,10 +101,13 @@ Ainda não publicamos um resultado. O [benchmark](benchmarks/README.md) está pr
 | `arah integrate claude\|cursor` | registra o MCP (e hooks, no Claude Code) |
 | `arah task create\|status\|complete\|block\|timeline\|context` | ciclo da tarefa |
 | `arah evidence graph\|explain\|verify` | evidência e recibos |
+| `arah domain sync` · `export-graph` | gera agentes de domínio e o grafo de agentes |
+| `arah validate` · `gates` · `sync-check` | confere manifests, specs, segredos e o kernel instalado |
+| `arah skill list\|run` · `hooks install` | skills do projeto e pre-commit |
 | `arah events` | últimos eventos de sessão e de tarefa |
 | `arah mcp serve` | servidor MCP por stdio |
 
-Com `--json`, os comandos respondem em um envelope estável para automação.
+Com `--json`, os comandos respondem em um envelope estável para automação. O código de saída `3` significa "nada foi verificado", para não se confundir com sucesso. Nenhum comando desta tabela precisa de PowerShell; o CI prova isso em um Linux sem ele.
 
 ## Passo avançado: TechOrganism
 
@@ -117,7 +120,7 @@ Quando o básico estiver rodando, o ARAH também pode observar o repositório e 
 | Evolução | sugerir ajustes a partir do histórico | `evolve` |
 | Homeostase | atualizar tudo de uma vez | `regenerate` |
 
-Nada é aplicado sozinho: as propostas ficam em `docs/_meta/` para você revisar no PR. Esses comandos ainda usam o CLI PowerShell (`cli/arah.ps1`; no Linux e no macOS, com `pwsh`). Guia: [TECHORGANISM.md](docs/TECHORGANISM.md).
+Nada é aplicado sozinho: as propostas ficam em `docs/_meta/` para você revisar no PR. Só esta parte e os hooks do Cursor ainda usam o CLI PowerShell (`cli/arah.ps1`; no Linux e no macOS, com `pwsh`). Guia: [TECHORGANISM.md](docs/TECHORGANISM.md).
 
 ## Documentação
 

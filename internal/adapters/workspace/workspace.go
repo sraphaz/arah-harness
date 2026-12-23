@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"gopkg.in/yaml.v3"
+	"github.com/sraphaz/arah-harness/internal/yamlx"
 
 	"github.com/sraphaz/arah-harness/internal/core"
 )
@@ -69,7 +69,7 @@ func (r *Repo) load() (*config, map[string]check, error) {
 	if err != nil {
 		return nil, nil, configError(err.Error())
 	}
-	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+	if err := yamlx.Unmarshal(raw, &cfg); err != nil {
 		return nil, nil, configError(err.Error())
 	}
 	byID := map[string]check{}

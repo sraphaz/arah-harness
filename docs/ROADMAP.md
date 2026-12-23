@@ -13,7 +13,10 @@
 - **Done** `arah install` / `update` / `integrate` em Go; hooks do Claude Code sem PowerShell
 - **Done** benchmark com e sem ARAH (tarefas e runner)
 - **Next** publicar o primeiro resultado do benchmark, incluindo as falhas
-- **Next** portar `domain sync`, `discover` e os hooks do Cursor para Go
+- **Done (0.7)** uso diário sem PowerShell: `validate`, `gates`, `domain sync`, `export-graph`, `skill`, `hooks`
+- **Next** hooks do Cursor em Go
+- **Next** `discover`, `organism`, `evolve` e `regenerate` em Go
+- **Later** `.ps1` só repassam a chamada ao binário por uma versão; depois saem do kernel
 
 ## Shipped · v0.5 — Runtime Cohesion
 

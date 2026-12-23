@@ -2,7 +2,7 @@
 # Consumido pelo site (W-07) e por docs. Não duplicar status em outros arquivos.
 version: 1
 updated_at: 2026-12-23
-harness_version: "0.6.0"
+harness_version: "0.7.0"
 
 available:
   - id: agents-skills-manifests
@@ -90,7 +90,7 @@ experimental:
     notes: JSON + Mermaid derivados
   - id: portable-cli-go
     name: CLI binária portátil (Go)
-    notes: cmd/arah — install/update/integrate/task/evidence/events/mcp/kernel/doctor
+    notes: cmd/arah — install/update/integrate/task/evidence/events/mcp/kernel/doctor/validate/gates/domain sync/export-graph/skill/hooks
   - id: verifiable-evidence
     name: Evidência verificável
     notes: checks declarados em arah.config.yaml, recibos (exit code + sha256) e evidence_level

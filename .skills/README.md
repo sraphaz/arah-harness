@@ -28,4 +28,19 @@ Comandos de teste são resolvidos via `arah.config.yaml` quando aplicável.
 | regenerate-harness | Homeostase completa no consumidor |
 | emit-execution-evidence | Emite ExecutionEvidence v1 (contrato da federação) |
 
-Execução: `./scripts/agents/invoke-skill.ps1 -Skill run-tests -Area backend`
+Execução: `arah skill run run-tests -area backend` · lista e modo de cada uma: `arah skill list`
+
+| Modo | Significado |
+|------|-------------|
+| `native` | roda no próprio `arah`, em qualquer sistema |
+| `command` | `run.command` (lista de argumentos) ou script que não é PowerShell |
+| `powershell` | ainda precisa de PowerShell 7 (`pwsh`) |
+| `manual` | roteiro para o agente ou para uma pessoa; não há o que executar |
+
+`arah skill run` de uma skill manual sai com código 3: nada foi verificado.
+Para automatizar uma skill no seu projeto, prefira `run.command`:
+
+```yaml
+run:
+  command: ["npm", "run", "docs:check"]
+```

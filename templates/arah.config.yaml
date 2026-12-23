@@ -13,9 +13,8 @@ project:
   stack: fullstack  # backend | frontend | fullstack | docs
 
 tests:
-  backend: "echo 'Configure backend tests in arah.config.yaml'"
-  frontend: "echo 'Configure frontend tests in arah.config.yaml'"
-  all: "powershell -File ./scripts/agents/invoke-skill.ps1 -Skill run-tests -Area backend; powershell -File ./scripts/agents/invoke-skill.ps1 -Skill run-tests -Area frontend"
+  backend: ""     # ex.: "go test ./..."
+  frontend: ""    # ex.: "npm test"
 
 # Domain agents (consultivos) — edit then run: arah domain sync
 domains:

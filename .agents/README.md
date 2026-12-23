@@ -3,9 +3,9 @@
 Manifests YAML definem **quem** pode fazer **o quê** no repo. Consumidos por:
 
 - Agentes Cursor (via `AGENTS.md` + `.cursor/rules/arah-execution-control.mdc`)
-- `scripts/agents/execute-task.ps1` + `task-control.ps1` (Execution Control Protocol)
+- `arah task` (Execution Control Protocol)
 - `scripts/agents/choreograph-agents.ps1` (resolução de coreografia)
-- CI (`validate-manifests.ps1`)
+- CI (`arah validate` ou `validate-manifests.ps1`)
 
 Organização orientada a **contratos**, não a uma rede livre de conversação:
 
