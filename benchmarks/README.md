@@ -1,6 +1,6 @@
 # Benchmark: the same tasks with and without ARAH
 
-**Status: no result published yet.** The tasks and the runner are ready and tested. A real run needs a coding agent and spends its tokens.
+**Status: one pilot, no benefit shown.** On 2026-12-23 both arms solved 10/10, and none of the ten agents with ARAH used it. See [the result](results/2026-12-23-pilot/README.md) (in Portuguese). Next: make the flow hard to skip, and use harder tasks.
 
 ## Question
 
@@ -32,6 +32,14 @@ go run ./benchmarks -trials 3 -label "Claude Code X.Y, model Z" -- \
 ```
 
 This makes 60 agent sessions (10 tasks × 2 arms × 3). Add `-task 01- -trials 1` to try two sessions first. In headless mode, check that your client loads the project's `.mcp.json`.
+
+For agents that do not run from a command, split the run in two:
+
+```bash
+go run ./benchmarks -trials 1 -prepare /tmp/bench     # folders with neutral names + plan.json
+# run one agent per folder, with the prompt from plan.json; note seconds and tokens there
+go run ./benchmarks -score /tmp/bench -label "agent, model" -out benchmarks/results/NAME
+```
 
 Any agent works if it reads the prompt from stdin. Token counts are read from the JSON that `claude -p --output-format json` prints; other agents show zero.
 

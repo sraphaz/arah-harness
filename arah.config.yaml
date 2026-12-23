@@ -2,9 +2,9 @@
 version: 1
 harness:
   source: sraphaz/arah-harness
-  version: "0.6.0"
+  version: "0.7.0"
   repository: https://github.com/sraphaz/arah-harness
-  release: v0.6.0
+  release: v0.7.0
 
 project:
   name: arah-harness
@@ -94,6 +94,7 @@ execution_control:
 verification:
   required: []
   timeout_seconds: 900
+  scope_check: enforce    # arquivos alterados fora do escopo: enforce | warn | off
   checks:
     - id: go-test
       command: ["go", "test", "./..."]

@@ -105,6 +105,7 @@ type Contract struct {
 	History          []HistoryEntry `yaml:"history" json:"history"`
 	// Receipts is last on purpose: older PowerShell readers ignore trailing sections.
 	Receipts []Receipt `yaml:"receipts,omitempty" json:"receipts,omitempty"`
+	Baseline *Baseline `yaml:"baseline,omitempty" json:"baseline,omitempty"`
 }
 
 // Participants lists non-primary collaborators on a contract.

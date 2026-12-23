@@ -39,7 +39,13 @@ Módulo raiz `github.com/sraphaz/arah-harness` · binário [`cmd/arah`](../cmd/a
 | Comando | Notas |
 |---------|-------|
 | `arah doctor -target [--json]` | Checks mínimos de layout |
-| `arah sync-check -target [--json]` | Drift vs `.arah-version` / graph |
+| `arah sync-check -target [--json]` | Compara os arquivos do kernel instalado com o binário (exit 2 = drift) |
+| `arah validate [all\|manifests\|graph\|specs\|runtime]` | Porta `validate-manifests`, `validate-agent-graph`, `validate-specs` e `validate-solution-choreography` |
+| `arah gates [all\|qa\|security\|release] [-base REF]` | Porta `run-gates`; passo sem verificação aparece como `skipped` |
+| `arah domain sync [--dry-run]` | Porta `domain-sync` |
+| `arah export-graph [--json\|--mermaid]` | Porta `export-agent-graph` |
+| `arah skill list\|run ID` | Porta `invoke-skill`; exit 3 = nada foi verificado |
+| `arah hooks install [--force]` | Porta `install-hooks` |
 | `arah version [--json]` | versão do arquivo `VERSION` (fonte única, ex.: `0.5.0`) |
 | `arah task create\|status\|complete\|block\|timeline` | Execution Control via `internal/core` + SQLite |
 | `arah evidence graph` | Evidence Graph determinístico (H-18) |
@@ -57,7 +63,7 @@ Inspiração de engenharia: [rafaelnicolett/kern](https://github.com/rafaelnicol
 | Gap | Notas |
 |-----|-------|
 | `signal-bus -List` | Disponível no script; use Live Console (`/api/feed`) ou o script |
-| Paridade total Go | Organism/write amplo ainda PowerShell; task ECP já no Go |
+| Paridade total Go | Faltam `discover`, `organism`, `evolve`, `regenerate`, `metrics`, `slice`, `assess-repo` e hooks do Cursor. `validate-specs -ChangedFiles` (spec-before-work) não foi portado |
 | SQLite StateStore | H-16 — filesystem adapter agora |
 | `arahd` | H-08 backlog |
 

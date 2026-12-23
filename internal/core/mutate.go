@@ -17,6 +17,8 @@ type MutationResult struct {
 	DryRun     bool
 	// PendingChecks lists checks a dry-run did not execute.
 	PendingChecks []string
+	// OutOfScope lists files changed outside the scope when scope_check is warn.
+	OutOfScope []string
 }
 
 type mutateSnapshot struct {

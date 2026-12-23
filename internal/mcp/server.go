@@ -338,6 +338,9 @@ func mapMutation(res *core.MutationResult, err error) (envelope.Envelope, bool) 
 	if data, ok := env.Data.(map[string]any); ok && len(res.PendingChecks) > 0 {
 		data["pending_checks"] = res.PendingChecks
 	}
+	if data, ok := env.Data.(map[string]any); ok && len(res.OutOfScope) > 0 {
+		data["out_of_scope"] = res.OutOfScope
+	}
 	return env, isErr
 }
 
@@ -358,6 +361,7 @@ func mapResult(c *core.Contract, path string, err error, diff string, idempotent
 		"evidence":          c.Execution.CompletionEvidence,
 		"evidence_level":    c.EvidenceLevel(),
 		"receipts":          c.Receipts,
+		"changed_files":     c.Result.ChangedFiles,
 		"choreography_rule": c.ChoreographyRule,
 		"allowed_paths":     c.Scope.AllowedPaths,
 	}), false

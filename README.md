@@ -14,7 +14,7 @@
 O ARAH coloca regras em volta dos agentes de código do seu repositório. Cada tarefa tem **um** responsável, um limite de arquivos e um fim claro: `done`, com evidência conferida, ou `blocked`, com motivo. O merge é sempre humano.
 
 - **"Os testes passam" não basta.** O ARAH executa os checks que você declarou e guarda um recibo: comando, exit code e hash da saída.
-- **Escopo de verdade.** Evidência com arquivo inexistente ou fora do combinado é recusada.
+- **Escopo de verdade.** Evidência com arquivo inexistente é recusada, e o `git` mostra o que mudou fora do combinado, mesmo que o agente não conte.
 - **Tudo no seu repositório.** Um binário, SQLite local, sem servidor e sem conta.
 - **Funciona com o seu agente.** MCP para Claude Code, Cursor e outros clientes, ou só o CLI.
 
@@ -91,7 +91,9 @@ flowchart LR
 
 ## Ajuda mesmo?
 
-Ainda não publicamos um resultado. O [benchmark](benchmarks/README.md) está pronto: 10 tarefas com testes ocultos, com e sem ARAH, medindo acerto, escopo, tempo e tokens. Vamos publicar também o que der errado.
+**Ainda não provamos que sim.** No primeiro [piloto](benchmarks/results/2026-12-23-pilot/README.md), com 10 tarefas pequenas, os agentes acertaram 10 de 10 com e sem ARAH. Nenhum dos agentes com ARAH chegou a usá-lo: só a instrução no `AGENTS.md` não bastou.
+
+O que está provado por testes é o mecanismo: quando a tarefa passa pelo ARAH, evidência falsa, check que falha e mudança fora do escopo são barrados. O próximo passo é tornar o fluxo difícil de pular e repetir com tarefas mais difíceis. Método e código: [benchmark](benchmarks/README.md).
 
 ## Comandos
 
@@ -101,10 +103,13 @@ Ainda não publicamos um resultado. O [benchmark](benchmarks/README.md) está pr
 | `arah integrate claude\|cursor` | registra o MCP (e hooks, no Claude Code) |
 | `arah task create\|status\|complete\|block\|timeline\|context` | ciclo da tarefa |
 | `arah evidence graph\|explain\|verify` | evidência e recibos |
+| `arah domain sync` · `export-graph` | gera agentes de domínio e o grafo de agentes |
+| `arah validate` · `gates` · `sync-check` | confere manifests, specs, segredos e o kernel instalado |
+| `arah skill list\|run` · `hooks install` | skills do projeto e pre-commit |
 | `arah events` | últimos eventos de sessão e de tarefa |
 | `arah mcp serve` | servidor MCP por stdio |
 
-Com `--json`, os comandos respondem em um envelope estável para automação.
+Com `--json`, os comandos respondem em um envelope estável para automação. O código de saída `3` significa "nada foi verificado", para não se confundir com sucesso. Nenhum comando desta tabela precisa de PowerShell; o CI prova isso em um Linux sem ele.
 
 ## Passo avançado: TechOrganism
 
@@ -117,7 +122,7 @@ Quando o básico estiver rodando, o ARAH também pode observar o repositório e 
 | Evolução | sugerir ajustes a partir do histórico | `evolve` |
 | Homeostase | atualizar tudo de uma vez | `regenerate` |
 
-Nada é aplicado sozinho: as propostas ficam em `docs/_meta/` para você revisar no PR. Esses comandos ainda usam o CLI PowerShell (`cli/arah.ps1`; no Linux e no macOS, com `pwsh`). Guia: [TECHORGANISM.md](docs/TECHORGANISM.md).
+Nada é aplicado sozinho: as propostas ficam em `docs/_meta/` para você revisar no PR. Só esta parte e os hooks do Cursor ainda usam o CLI PowerShell (`cli/arah.ps1`; no Linux e no macOS, com `pwsh`). Guia: [TECHORGANISM.md](docs/TECHORGANISM.md).
 
 ## Documentação
 

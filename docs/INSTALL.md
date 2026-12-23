@@ -23,7 +23,7 @@ arah doctor
 
 | Precisa de PowerShell 7 (`pwsh`) | Não precisa |
 |---|---|
-| `domain sync`, `discover`, `organism`, `evolve`, `regenerate`, hooks do Cursor, workflow `agents-validate` (o runner do GitHub já tem) | `install`, `update`, `integrate`, `task`, `evidence`, `events`, `mcp serve`, `doctor` |
+| `discover`, `organism`, `evolve`, `regenerate`, `metrics`, `release cut`, hooks do Cursor, workflow `agents-validate` (o runner do GitHub já tem) | `install`, `update`, `integrate`, `task`, `evidence`, `events`, `mcp serve`, `doctor`, `sync-check`, `validate`, `gates`, `domain sync`, `export-graph`, `skill`, `hooks install` |
 
 ---
 
@@ -109,9 +109,9 @@ powershell -ExecutionPolicy Bypass -File $env:ARAH_HARNESS_PATH\cli\arah.ps1 ins
 ```yaml
 harness:
   source: sraphaz/arah-harness
-  version: "0.6.0"
+  version: "0.7.0"
   repository: https://github.com/sraphaz/arah-harness
-  release: v0.6.0
+  release: v0.7.0
 
 project:
   name: meu-projeto

@@ -13,9 +13,8 @@ project:
   stack: fullstack  # backend | frontend | fullstack | docs
 
 tests:
-  backend: "echo 'Configure backend tests in arah.config.yaml'"
-  frontend: "echo 'Configure frontend tests in arah.config.yaml'"
-  all: "powershell -File ./scripts/agents/invoke-skill.ps1 -Skill run-tests -Area backend; powershell -File ./scripts/agents/invoke-skill.ps1 -Skill run-tests -Area frontend"
+  backend: ""     # ex.: "go test ./..."
+  frontend: ""    # ex.: "npm test"
 
 # Domain agents (consultivos) — edit then run: arah domain sync
 domains:
@@ -84,6 +83,7 @@ execution_control:
 verification:
   required: []            # ex.: [test] — exigido em toda tarefa de execução
   timeout_seconds: 600
+  scope_check: enforce    # arquivos alterados fora do escopo: enforce | warn | off
   checks: []
   # checks:
   #   - id: test

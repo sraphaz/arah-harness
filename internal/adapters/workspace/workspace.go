@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"gopkg.in/yaml.v3"
+	"github.com/sraphaz/arah-harness/internal/yamlx"
 
 	"github.com/sraphaz/arah-harness/internal/core"
 )
@@ -51,6 +51,7 @@ type config struct {
 	Verification struct {
 		Required       []string `yaml:"required"`
 		TimeoutSeconds int      `yaml:"timeout_seconds"`
+		ScopeCheck     string   `yaml:"scope_check"` // enforce (default), warn, off
 		Checks         []check  `yaml:"checks"`
 	} `yaml:"verification"`
 }
@@ -69,7 +70,7 @@ func (r *Repo) load() (*config, map[string]check, error) {
 	if err != nil {
 		return nil, nil, configError(err.Error())
 	}
-	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+	if err := yamlx.Unmarshal(raw, &cfg); err != nil {
 		return nil, nil, configError(err.Error())
 	}
 	byID := map[string]check{}

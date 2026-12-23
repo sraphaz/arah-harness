@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/sraphaz/arah-harness/internal/yamlx"
 
 	"github.com/sraphaz/arah-harness/internal/core"
 )
@@ -84,7 +84,7 @@ func (r *Resolver) Resolve(area, preferred string) (core.ResolvedRouting, error)
 	raw, err := os.ReadFile(path)
 	var doc fileDoc
 	if err == nil {
-		if uerr := yaml.Unmarshal(raw, &doc); uerr != nil {
+		if uerr := yamlx.Unmarshal(raw, &doc); uerr != nil {
 			return core.ResolvedRouting{}, uerr
 		}
 	}

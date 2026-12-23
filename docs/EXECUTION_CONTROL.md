@@ -70,6 +70,21 @@ Parecer: [`consultation-result.schema.yaml`](../schemas/arah-harness/consultatio
 - Arquivos citados precisam existir (ou ter existido no git, no caso de remoção) e estar dentro de `allowed_paths`.
 - `blocked` ⇒ `blocking_reason` específico (uma dependência ou decisão humana).
 
+### Mudanças reais, não só as citadas
+
+Ao criar a tarefa, o ARAH registra o commit atual e os arquivos que já estavam modificados.
+No `complete`, ele compara com o `git`: commits novos, alterações e arquivos não rastreados.
+
+- Mudança fora de `allowed_paths` ⇒ `CHANGES_OUT_OF_SCOPE`, mesmo que o agente não a cite.
+- O que já estava modificado antes da tarefa não conta.
+- Arquivos no escopo de outra tarefa simultânea e commits vindos de `origin/main` não contam.
+- As mudanças no escopo ficam em `result.changed_files`.
+
+`verification.scope_check` aceita `enforce` (padrão), `warn` ou `off`. Limites: arquivos
+ignorados pelo `.gitignore` não aparecem; sem git não há comparação; tarefas concluídas pelo
+CLI PowerShell não passam por ela; commits enviados direto para `origin/main` durante a tarefa
+não contam (proteja a branch); arquivos gerados pelos checks também não.
+
 ### Checks e recibos
 
 Um humano declara os comandos em `arah.config.yaml`. O agente só cita o `id`:
@@ -174,6 +189,7 @@ Detalhes: [SLICE_COMPOSE.md](SLICE_COMPOSE.md).
 | `completion_evidence_required` | tentou `done` sem citar arquivo e sem check |
 | `EVIDENCE_PATH_NOT_FOUND` | a evidência cita arquivo que não existe |
 | `PATH_OUT_OF_SCOPE` | arquivo fora do escopo: recrie com `-paths` ou bloqueie |
+| `CHANGES_OUT_OF_SCOPE` | o git mostra mudança fora do escopo; desfaça, ignore o artefato de build ou peça mais escopo |
 | `VERIFICATION_FAILED` | um check falhou; veja `output_tail` |
 | `verification_requires_arah_cli` | tarefa com checks: conclua pelo CLI Go |
 | `invalid_state_transition` | ex.: executing → routed |

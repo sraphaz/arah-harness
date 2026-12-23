@@ -63,9 +63,10 @@ discover → organism bootstrap → sinais → evolve → regenerate → PR
 
 ## Skills
 
-```powershell
-./scripts/agents/invoke-skill.ps1 -Skill <nome> [-Area backend|frontend]
-./scripts/agents/validate-manifests.ps1
+```bash
+arah skill list
+arah skill run <nome> [-area backend|frontend]   # código 3: nada foi verificado
+arah validate
 ```
 
 TechOrganism: `discover-repo` · `evolve-harness` · `regenerate-harness`
@@ -76,8 +77,14 @@ TechOrganism: `discover-repo` · `evolve-harness` · `regenerate-harness`
 
 Edite `arah.config.yaml` (testes, domínios, specialists).
 
+```bash
+arah domain sync      # depois de editar domains ou specialists
+arah export-graph
+```
+
+Estes ainda precisam de PowerShell 7 e do clone do arah-harness (`cli/arah.ps1`):
+
 ```powershell
-# Com o clone do arah-harness disponível:
 arah discover
 arah organism bootstrap
 arah evolve

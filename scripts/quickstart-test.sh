@@ -37,9 +37,42 @@ done
 arah task complete -task-id "$id" -evidence "src/app.txt updated" | grep "evidence level: declared"
 
 id=$(new_task -verify whitespace)
-arah task complete -task-id "$id" -evidence "src/app.txt updated" | tee out.txt
-grep -q "evidence level: verified" out.txt
-grep -q "exit=0" out.txt
+
+# O agente altera um arquivo fora do escopo e não o cita: o git mostra.
+echo "x" > stray.txt
+if arah task complete -task-id "$id" -evidence "src/app.txt updated"; then echo "FAIL: missed an undeclared change"; exit 1; fi
+rm stray.txt
+arah task complete -task-id "$id" -evidence "src/app.txt updated" > .arah/local/out.txt
+cat .arah/local/out.txt
+grep -q "evidence level: verified" .arah/local/out.txt
+grep -q "exit=0" .arah/local/out.txt
 arah evidence verify -task-id "$id" | grep -q '"confirmed": *true'
 arah task timeline -task-id "$id"
+
+# Configuração de agentes, sem PowerShell.
+arah sync-check
+arah domain sync
+if arah domain sync | grep "^wrote"; then echo "FAIL: second domain sync changed files"; exit 1; fi
+arah export-graph
+arah validate
+arah hooks install
+git -c user.name=t -c user.email=t@example.com add -A
+git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "pre-commit aprova"
+arah gates qa
+
+# O hook barra um segredo mesmo no início de um diff grande.
+{ echo 'token = "abcdefghijklmnop1234"'; seq 1 100000; } > src/leak.txt
+git add src/leak.txt
+if git -c user.name=t -c user.email=t@example.com commit -qm leak; then echo "FAIL: committed a secret"; exit 1; fi
+git rm -q --cached src/leak.txt && rm src/leak.txt
+
+# Sem comando de teste, "nada verificado" não pode parecer sucesso.
+code=0; arah skill run run-tests || code=$?
+[ "$code" = 3 ] || { echo "FAIL: run-tests without a command exited $code"; exit 1; }
+sed 's/^  backend: ""/  backend: "git --version"/' arah.config.yaml > cfg.tmp && mv cfg.tmp arah.config.yaml
+arah skill run run-tests -area backend
+
+# Um manifest quebrado precisa ser barrado.
+printf 'id: broken\n' > .agents/broken.agent.yaml
+if arah validate manifests; then echo "FAIL: accepted a broken manifest"; exit 1; fi
 echo "quickstart: OK"

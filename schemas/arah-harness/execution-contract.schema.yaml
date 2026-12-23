@@ -118,6 +118,14 @@ properties:
         started_at: { type: string }
         git_head: { type: string }
         git_dirty: { type: boolean }
+  baseline:
+    description: Working tree when the task started. Used to compare real changes with the scope.
+    type: object
+    properties:
+      git_head: { type: string }
+      dirty:
+        type: object
+        additionalProperties: { type: string }
   history:
     type: array
     items:

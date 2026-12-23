@@ -12,10 +12,9 @@ For executable user requests (implement, fix, create, modify, remove, migrate, r
 3. Select **exactly one** `primary_executor`.
 4. Create or update the execution contract:
 
-```powershell
-powershell -File ./cli/arah.ps1 task create -Objective "…" -Area <area> -Class standard
-# or
-./scripts/agents/execute-task.ps1 -Objective "…" -Area backend -WorkClass standard
+```bash
+arah task create -objective "…" -area <area> -paths "src/**"
+# without the arah binary: pwsh ./scripts/agents/execute-task.ps1 -Objective "…" -Area backend -WorkClass standard
 ```
 
 5. **Stop acting as the orchestrator after routing.** The primary executor conducts the session.
@@ -27,12 +26,12 @@ powershell -File ./cli/arah.ps1 task create -Objective "…" -Area <area> -Class
 11. Verify the result (`verifying`).
 12. Finish only as **DONE** or **BLOCKED**:
 
-```powershell
-arah task complete -TaskId <id> -Evidence "Tests passed; path/to/file.ts updated"
-arah task block -TaskId <id> -Reason "Missing external credential X"
+```bash
+arah task complete -task-id <id> -evidence "path/to/file.ts updated"
+arah task block -task-id <id> -reason "Missing external credential X"
 ```
 
-13. **DONE** requires concrete completion evidence (file change, command, test, or requested artifact).
+13. **DONE** requires concrete completion evidence: real files inside the scope, plus the declared checks.
 14. **BLOCKED** requires one precise missing dependency or human decision.
 
 When the request is to implement, fix, create, modify, remove, migrate or refactor:

@@ -15,6 +15,7 @@ import (
 	"github.com/sraphaz/arah-harness/internal/core"
 	"github.com/sraphaz/arah-harness/internal/envelope"
 	"github.com/sraphaz/arah-harness/internal/evidence"
+	"github.com/sraphaz/arah-harness/internal/harness"
 	"github.com/sraphaz/arah-harness/internal/kernel"
 	arahmcp "github.com/sraphaz/arah-harness/internal/mcp"
 )
@@ -70,6 +71,18 @@ func main() {
 		}
 	case "kernel":
 		os.Exit(runKernel(root, args, jsonOut))
+	case "validate":
+		os.Exit(runValidate(root, args, jsonOut))
+	case "gates":
+		os.Exit(runGates(root, args, jsonOut))
+	case "domain":
+		os.Exit(runDomain(root, args, jsonOut))
+	case "export-graph":
+		os.Exit(runExportGraph(root, args, jsonOut))
+	case "skill":
+		os.Exit(runSkill(root, args, jsonOut))
+	case "hooks":
+		os.Exit(runHooks(root, args, jsonOut))
 	case "install":
 		os.Exit(runInstall(root, args, jsonOut))
 	case "update":
@@ -101,6 +114,7 @@ func newTaskService(root string) (*core.TaskService, error) {
 		Consultations: fsstore.New(root),
 		Verifier:      workspace.New(root),
 		Workspace:     workspace.New(root),
+		Changes:       workspace.New(root),
 	}, nil
 }
 
@@ -392,13 +406,16 @@ func emitMutation(jsonOut bool, res *core.MutationResult, err error) int {
 	if err != nil {
 		return failEnv(jsonOut, domainEnv(err))
 	}
+	if len(res.OutOfScope) > 0 {
+		fmt.Fprintf(os.Stderr, "warning: changed outside allowed_paths: %s\n", strings.Join(res.OutOfScope, ", "))
+	}
 	if len(res.PendingChecks) > 0 && !jsonOut {
 		fmt.Printf("pending checks (not run in dry-run): %s\n", strings.Join(res.PendingChecks, ", "))
 	}
-	return emitTask(jsonOut, res.Contract, res.Path, nil, res.DryRun, res.Diff, res.Idempotent, res.PendingChecks...)
+	return emitTask(jsonOut, res.Contract, res.Path, nil, res.DryRun, res.Diff, res.Idempotent, res)
 }
 
-func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun bool, diff string, idempotent bool, pending ...string) int {
+func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun bool, diff string, idempotent bool, res ...*core.MutationResult) int {
 	if err != nil {
 		return failEnv(jsonOut, domainEnv(err))
 	}
@@ -418,10 +435,16 @@ func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun boo
 		"evidence":          c.Execution.CompletionEvidence,
 		"evidence_level":    c.EvidenceLevel(),
 		"receipts":          c.Receipts,
+		"changed_files":     c.Result.ChangedFiles,
 		"blocking_reason":   c.Result.BlockingReason,
 	}
-	if len(pending) > 0 {
-		data["pending_checks"] = pending
+	for _, r := range res {
+		if len(r.PendingChecks) > 0 {
+			data["pending_checks"] = r.PendingChecks
+		}
+		if len(r.OutOfScope) > 0 {
+			data["out_of_scope"] = r.OutOfScope
+		}
 	}
 	if jsonOut {
 		return envelope.WriteJSON(os.Stdout, envelope.OK(data))
@@ -486,7 +509,7 @@ func runDoctor(root string, jsonOut bool) int {
 		{"arah.config.yaml", "arah.config.yaml"},
 		{filepath.Join(".agents", "choreography.yaml"), ".agents/choreography.yaml"},
 		{".skills", ".skills"},
-		{filepath.Join("scripts", "agents", "validate-manifests.ps1"), "validate-manifests.ps1"},
+		{".arah-version", ".arah-version"},
 	}
 	missing := []string{}
 	for _, c := range checks {
@@ -494,74 +517,33 @@ func runDoctor(root string, jsonOut bool) int {
 			missing = append(missing, c.name)
 		}
 	}
+	manifests := harness.Repo{Root: root}.ValidateManifests()
+	healthy := len(missing) == 0 && manifests.Status == harness.StepOK
 	if jsonOut {
-		ok := len(missing) == 0
-		env := envelope.OK(map[string]any{"root": root, "missing": missing, "healthy": ok})
-		if !ok {
-			env = envelope.Fail("DOCTOR.UNHEALTHY", "doctor: unhealthy", map[string]any{"missing": missing})
-			_ = envelope.WriteJSON(os.Stdout, env)
+		data := map[string]any{"root": root, "missing": missing, "healthy": healthy, "manifests": manifests}
+		if !healthy {
+			_ = envelope.WriteJSON(os.Stdout, envelope.Fail("DOCTOR.UNHEALTHY", "doctor: unhealthy", data))
 			return 4
 		}
-		return envelope.WriteJSON(os.Stdout, env)
+		return envelope.WriteJSON(os.Stdout, envelope.OK(data))
 	}
 	fmt.Printf("ARAH doctor (go) — %s\n", root)
-	bad := 0
 	for _, c := range checks {
+		status := "ok"
 		if _, err := os.Stat(filepath.Join(root, c.rel)); err != nil {
-			fmt.Printf("  [missing] %s\n", c.name)
-			bad++
-		} else {
-			fmt.Printf("  [ok] %s\n", c.name)
+			status = "missing"
 		}
+		fmt.Printf("  [%s] %s\n", status, c.name)
 	}
-	if bad > 0 {
+	fmt.Printf("  [%s] manifests (%s)\n", manifests.Status, manifests.Detail)
+	for _, e := range manifests.Errors {
+		fmt.Printf("      %s\n", e)
+	}
+	if !healthy {
 		fmt.Println("doctor: unhealthy")
 		return 4
 	}
 	fmt.Println("doctor: OK")
-	return 0
-}
-
-func runSyncCheck(root string, jsonOut bool) int {
-	graph := filepath.Join(root, "docs", "_meta", "agent-graph.generated.json")
-	ver := filepath.Join(root, ".arah-version")
-	missing := []string{}
-	if _, err := os.Stat(graph); err != nil {
-		missing = append(missing, "docs/_meta/agent-graph.generated.json")
-	}
-	if _, err := os.Stat(ver); err != nil {
-		missing = append(missing, ".arah-version")
-	}
-	if len(missing) > 0 {
-		if jsonOut {
-			_ = envelope.WriteJSON(os.Stdout, envelope.Fail("SYNC.DRIFT", "sync-check: drift", map[string]any{"missing": missing}))
-			return 2
-		}
-		fmt.Printf("sync-check: drift — missing %s\n", strings.Join(missing, ", "))
-		return 2
-	}
-	raw, err := os.ReadFile(graph)
-	if err != nil {
-		if jsonOut {
-			_ = envelope.WriteJSON(os.Stdout, envelope.Fail("SYNC.DRIFT", "sync-check: drift — cannot read graph", map[string]any{"error": err.Error()}))
-			return 2
-		}
-		fmt.Printf("sync-check: drift — cannot read graph: %v\n", err)
-		return 2
-	}
-	var probe any
-	if err := json.Unmarshal(raw, &probe); err != nil {
-		if jsonOut {
-			_ = envelope.WriteJSON(os.Stdout, envelope.Fail("SYNC.DRIFT", "sync-check: drift — graph JSON invalid", nil))
-			return 2
-		}
-		fmt.Println("sync-check: drift — graph JSON invalid")
-		return 2
-	}
-	if jsonOut {
-		return envelope.WriteJSON(os.Stdout, envelope.OK(map[string]any{"drift": false}))
-	}
-	fmt.Println("sync-check: OK")
 	return 0
 }
 
@@ -588,6 +570,13 @@ All commands:
   arah events [-limit N] [--json]
   arah update [-target path] [--force]
   arah economy context-compare [-task-id ID] [--json]
+  arah validate [all|manifests|graph|specs|runtime] [--json]
+  arah gates [all|qa|security|release] [-base origin/main] [--json]
+  arah domain sync [--dry-run] [--json]
+  arah export-graph [--json|--mermaid]
+  arah skill list [--json]
+  arah skill run ID [-area backend|frontend|all] [-- args]
+  arah hooks install [--force]
   arah mcp serve [-target path]
   arah kernel sync|verify|install [-target path] [--force] [--json]
 
@@ -595,7 +584,7 @@ Hot state: .arah/local/runtime.db (SQLite WAL) + YAML mirror for PS.
 Context budget: progressive disclosure via task context / MCP arah_get_task_context.
 Kernel: edit root sources, then "arah kernel sync"; CI runs "arah kernel verify";
 install extracts the go:embed payload zip without a harness checkout.
-Exit codes: 0 ok · 1 error · 2 drift · 4 unhealthy · 10 usage
+Exit codes: 0 ok · 1 error · 2 drift · 3 nothing was checked · 4 unhealthy · 10 usage
 `)
 }
 

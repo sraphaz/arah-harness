@@ -118,12 +118,12 @@ $found = @(Get-EcpPathsFromEvidence -Evidence @('Dockerfile, .gitignore e src/a.
 Assert-True (($found -join ' ') -eq 'Dockerfile .gitignore src/a.ts') "paths extracted ($($found -join ' '))"
 $st5 = Read-EcpContract -Path (Find-EcpContractPath -RepoRoot $Root -TaskId $tid5)
 $st5.execution.verification_commands = @('test')
-$st5.receipts_raw = @('    - id: old', '      exit_code: 0')
+$st5.receipts_raw = @('receipts:', '    - id: old', '      exit_code: 0', 'baseline:', '    git_head: abc')
 Save-EcpContract -RepoRoot $Root -Contract $st5 | Out-Null
 $code = Invoke-Task @{ Action = 'complete'; TaskId = $tid5; Evidence = 'backend/main.go updated'; RepoRoot = $Root }
 Assert-True ($code -ne 0) 'declared checks need the Go CLI'
 $st5 = Read-EcpContract -Path (Find-EcpContractPath -RepoRoot $Root -TaskId $tid5)
-Assert-True (@($st5.receipts_raw).Count -eq 2) 'receipts preserved by PowerShell'
+Assert-True (@($st5.receipts_raw).Count -eq 5) 'receipts and baseline preserved by PowerShell'
 Assert-True (Test-EcpPathInScope -FilePath 'backend/a.go' -AllowedPaths @('backend/**')) 'scope: inside'
 Assert-True (-not (Test-EcpPathInScope -FilePath 'backend-old/a.go' -AllowedPaths @('backend/**'))) 'scope: sibling prefix is outside'
 

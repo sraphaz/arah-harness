@@ -4,6 +4,36 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+### Added
+
+- **Escopo conferido pelo git** — `task complete` recusa mudanças fora de `allowed_paths`
+  mesmo que o agente não as cite; `verification.scope_check: enforce|warn|off`
+- **Primeiro piloto do benchmark** — empate em 10/10; nenhum agente usou o ARAH por conta própria
+- **Uso diário sem PowerShell** — `arah validate`, `gates`, `domain sync`, `export-graph`,
+  `skill list|run` e `hooks install` em Go; o CI roda o fluxo em um Linux sem `pwsh`
+- **`run.command` nas skills** — automatiza uma skill com uma lista de argumentos, em qualquer sistema
+- **Testes de paridade** — PowerShell e Go rodam nos mesmos repositórios e as saídas são comparadas
+
+### Changed
+
+- **"Nada verificado" deixa de parecer sucesso** — skill manual, área sem comando de teste e
+  validação sem alvo saem com código 3; gates sem verificação aparecem como `skipped`.
+  Antes, 14 skills respondiam OK sem verificar nada
+- **`arah sync-check` (Go)** compara os arquivos do kernel; antes só checava se dois arquivos existiam
+- **`arah doctor` (Go)** também valida os manifests
+- **Template** — `tests.*` começa vazio, em vez de um `echo` que sempre passava
+- **`domain sync` e `export-graph`** não reescrevem arquivos quando só a data mudaria
+
+### Fixed
+
+- **Agent Graph** — o leitor PowerShell parava no primeiro critério de aceite de cada spec;
+  neste repositório, 24 de 30 testes ficavam fora do grafo
+- **Pre-commit deixava passar segredos em diffs grandes** — `grep -q` com `pipefail` transformava
+  um achado em "nenhum segredo"; projetos com o hook devem rodar `arah hooks install --force`
+- **Globs sem aspas** (`- **/api/**`) são aceitos também pelo CLI Go
+
 ## [0.6.0] - 2026-12-23
 
 ### Changed

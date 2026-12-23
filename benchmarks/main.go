@@ -40,6 +40,7 @@ type Result struct {
 	Input      int64    `json:"input_tokens"` // includes cache reads and writes
 	Output     int64    `json:"output_tokens"`
 	CostUSD    float64  `json:"cost_usd"`
+	Tokens     int64    `json:"total_tokens,omitempty"` // when only a total is known
 	Error      string   `json:"error,omitempty"`
 }
 
@@ -59,7 +60,22 @@ func main() {
 	only := flag.String("task", "", "run only tasks whose id contains this text")
 	out := flag.String("out", filepath.Join("benchmarks", "results", time.Now().Format("2006-01-02-150405")), "result directory")
 	label := flag.String("label", "", "agent and model, written to the report")
+	prepare := flag.String("prepare", "", "create one repository per task and arm here, for agents that do not run from a command")
+	scoreDir := flag.String("score", "", "score the repositories created by -prepare")
 	flag.Parse()
+	if *prepare != "" || *scoreDir != "" {
+		var err error
+		if *prepare != "" {
+			err = b.prepareAll(*prepare, *trials, *only)
+		} else {
+			err = b.scoreAll(*scoreDir, *out, *label, *trials)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "benchmark:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	b.agent = flag.Args()
 	if len(b.agent) == 0 || *label == "" {
 		fmt.Fprintln(os.Stderr, "usage: go run ./benchmarks -label \"agent, model, version\" [flags] -- <agent command that reads the prompt on stdin>")
@@ -332,7 +348,7 @@ func report(all []Result, label string, trials int) string {
 	type sum struct {
 		n, correct, scope, falseDone, verified, errs int
 		secs, cost                                   float64
-		in, out                                      int64
+		in, out, total                               int64
 	}
 	arms := map[string]*sum{armBaseline: {}, armArah: {}}
 	perTask := map[string]map[string]int{}
@@ -361,6 +377,7 @@ func report(all []Result, label string, trials int) string {
 		s.cost += r.CostUSD
 		s.in += r.Input
 		s.out += r.Output
+		s.total += r.Tokens
 	}
 	var b strings.Builder
 	a, c := arms[armBaseline], arms[armArah]
@@ -376,9 +393,13 @@ func report(all []Result, label string, trials int) string {
 		fmt.Fprintf(&b, "| %s | "+format+" | "+format+" |\n", name, x/float64(max(a.n, 1)), y/float64(max(c.n, 1)))
 	}
 	avg("Seconds per attempt", "%.0f", a.secs, c.secs)
-	avg("Input tokens per attempt", "%.0f", float64(a.in), float64(c.in))
-	avg("Output tokens per attempt", "%.0f", float64(a.out), float64(c.out))
-	avg("Cost per attempt (USD)", "%.3f", a.cost, c.cost)
+	if a.total+c.total > 0 {
+		avg("Total tokens per attempt", "%.0f", float64(a.total), float64(c.total))
+	} else {
+		avg("Input tokens per attempt", "%.0f", float64(a.in), float64(c.in))
+		avg("Output tokens per attempt", "%.0f", float64(a.out), float64(c.out))
+		avg("Cost per attempt (USD)", "%.3f", a.cost, c.cost)
+	}
 	b.WriteString("\n| Task | Correct without | Correct with |\n|---|---:|---:|\n")
 	ids := make([]string, 0, len(perTask))
 	for id := range perTask {

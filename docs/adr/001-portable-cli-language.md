@@ -20,6 +20,12 @@ A CLI atual é PowerShell (`cli/arah.ps1` + scripts). Isso acopla a distribuiç�
 
 Adotar **Go** para a CLI portátil fase 1 (H-07) e como base do Live Service reader (C-02/C-03), mantendo PowerShell como implementação de referência durante a transição.
 
+## Status da migração (0.7.0)
+
+O Go passa a ser a referência para tarefas, validação, domain sync, Agent Graph, skills e
+gates. Testes em `internal/harness/parity_test.go` rodam as duas implementações nos mesmos
+repositórios. O CI executa o fluxo diário em uma imagem Linux sem PowerShell.
+
 ## Consequences
 
 - Paridade de exit codes 0/1/2/3/4/10 (ver CLI_SURFACE.md).
