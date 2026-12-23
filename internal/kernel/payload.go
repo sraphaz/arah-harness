@@ -229,6 +229,35 @@ func windowsVolumePrefix(slashName string) bool {
 	return strings.HasPrefix(slashName, "//")
 }
 
+func rejectSymlinkParents(target, dest, name string) error {
+	absTarget, err := filepath.Abs(target)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(absTarget, filepath.Dir(dest))
+	if err != nil {
+		return err
+	}
+	p := absTarget
+	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+		if seg == "" || seg == "." {
+			continue
+		}
+		p = filepath.Join(p, seg)
+		fi, err := os.Lstat(p)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("kernel install: refusing symlink parent: %s", name)
+		}
+	}
+	return nil
+}
+
 type installItem struct {
 	dest    string
 	body    []byte
@@ -262,6 +291,9 @@ func Install(target string, zipData []byte, opts InstallOptions) (int, error) {
 		}
 		dest, err := joinUnderTarget(target, name)
 		if err != nil {
+			return 0, err
+		}
+		if err := rejectSymlinkParents(target, dest, name); err != nil {
 			return 0, err
 		}
 		item := installItem{dest: dest}

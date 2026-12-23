@@ -139,6 +139,20 @@ func resultOf(c *Contract, path string, before, after mutateSnapshot, opts Mutat
 	}
 }
 
+func (s *TaskService) completeTerminalResult(c *Contract, path string, evidence []string, ev Event, opts MutateOptions) (*MutationResult, error) {
+	before := snapContract(c)
+	if c.State == StateDone && evidenceSameSet(c, evidence) {
+		outPath := path
+		if opts.DryRun {
+			outPath = "dry-run:" + path
+		} else if err := s.ensureMutationEvent(ev); err != nil {
+			return nil, err
+		}
+		return resultOf(c, outPath, before, before, opts, true), nil
+	}
+	return nil, c.Complete(evidence)
+}
+
 // Create builds a contract, starts execution, and optionally persists it.
 // With DryRun=true the planned contract is returned without Save/emit (path "dry-run").
 func (s *TaskService) Create(objective, area string, wc WorkClass, intent IntentType, opts MutateOptions) (*MutationResult, error) {
@@ -300,23 +314,14 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 	payload := map[string]any{"evidence": evidence, "state": string(StateDone)}
 	ev := s.mutationEvent(taskID, "task.completed", fp, payload)
 	ev.AgentID = c.PrimaryExecutor
-	if c.State == StateDone && evidenceSameSet(c, evidence) {
-		outPath := path
-		if opts.DryRun {
-			outPath = "dry-run:" + path
-		} else if err := s.ensureMutationEvent(ev); err != nil {
-			return nil, err
-		}
-		return resultOf(c, outPath, before, before, opts, true), nil
+	if IsTerminal(c.State) {
+		return s.completeTerminalResult(c, path, evidence, ev, opts)
 	}
 	// Work on a copy so DryRun cannot mutate the store's in-memory view via shared pointers.
 	planned := *c
 	planned.Execution.CompletionEvidence = append([]string{}, c.Execution.CompletionEvidence...)
 	planned.Result.Evidence = append([]string{}, c.Result.Evidence...)
 	planned.History = append([]HistoryEntry{}, c.History...)
-	if IsTerminal(planned.State) {
-		return nil, planned.Complete(evidence) // immutable: never run checks for it
-	}
 	checks, err := s.checksFor(&planned)
 	if err != nil {
 		return nil, err
@@ -342,12 +347,12 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 			return nil, err
 		}
 		// Checks can take minutes: someone may have blocked the task meanwhile.
-		fresh, _, err := s.Store.Get(taskID)
+		fresh, freshPath, err := s.Store.Get(taskID)
 		if err != nil {
 			return nil, err
 		}
 		if IsTerminal(fresh.State) {
-			return nil, fresh.Complete(evidence)
+			return s.completeTerminalResult(fresh, freshPath, evidence, ev, opts)
 		}
 		planned = *fresh
 		planned.Execution.CompletionEvidence = append([]string{}, fresh.Execution.CompletionEvidence...)

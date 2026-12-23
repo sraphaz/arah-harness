@@ -157,7 +157,21 @@ func TestRefusesSymlinks(t *testing.T) {
 	if _, err := install.Integrate(dir, "claude"); err == nil {
 		t.Error("wrote through .claude")
 	}
+	dir = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "scripts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nestedOutside := t.TempDir()
+	if err := os.Symlink(nestedOutside, filepath.Join(dir, "scripts", "agents")); err != nil {
+		t.Skip("symlinks not available")
+	}
+	if _, err := install.Install(opts(dir)); err == nil {
+		t.Error("wrote through scripts/agents")
+	}
 	if left, _ := os.ReadDir(outside); len(left) != 0 {
 		t.Fatalf("files escaped: %v", left)
+	}
+	if left, _ := os.ReadDir(nestedOutside); len(left) != 0 {
+		t.Fatalf("files escaped through nested link: %v", left)
 	}
 }
