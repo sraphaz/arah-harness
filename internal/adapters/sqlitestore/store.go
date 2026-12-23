@@ -37,6 +37,7 @@ func New(repoRoot string) (*Store, error) {
 		fs:       fsstore.New(repoRoot),
 	}
 	if err := s.EnsureLayout(); err != nil {
+		_ = s.Close()
 		return nil, err
 	}
 	return s, nil

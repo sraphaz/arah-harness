@@ -2,9 +2,9 @@
 version: 1
 harness:
   source: sraphaz/arah-harness
-  version: "0.5.1"
+  version: "0.6.0"
   repository: https://github.com/sraphaz/arah-harness
-  release: v0.5.1
+  release: v0.6.0
 
 project:
   name: arah-harness
@@ -89,3 +89,13 @@ execution_control:
     require_completion_evidence: true
     require_blocking_reason: true
     prevent_reroute_after_execution_started: true
+
+# Checks com recibo (docs/EXECUTION_CONTROL.md). Uso: arah task create … -verify go-test
+verification:
+  required: []
+  timeout_seconds: 900
+  checks:
+    - id: go-test
+      command: ["go", "test", "./..."]
+    - id: kernel
+      command: ["go", "run", "./cmd/arah", "kernel", "verify"]

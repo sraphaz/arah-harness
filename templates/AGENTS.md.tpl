@@ -24,10 +24,12 @@ Fonte de verdade para agentes (Cursor, CI). Procedimentos em `.skills/`; operaç
 
 Toda tarefa executável deve possuir exatamente um primary_executor. O orquestrador encerra o comando da sessão após criar o contrato (`routed` → `executing`). Consultores devolvem parecer estruturado ao executor; não conversam entre si. Conclusão só como `done` (com evidência) ou `blocked` (com motivo). Análise sozinha não fecha intenção executável.
 
-```powershell
-arah task create -Objective "…" -Area backend -Class standard
-arah task complete -TaskId task-… -Evidence "…"
+```bash
+arah task create -objective "…" -area backend -paths "src/**"   # paths: o que a tarefa pode alterar
+arah task complete -task-id task-… -evidence "src/x.ts updated"
 ```
+
+A evidência precisa citar arquivos reais dentro do escopo. Se `arah.config.yaml` declara checks em `verification.required`, o CLI os executa e só aceita `done` quando passam. Não edite a seção `verification` para fazer uma tarefa passar: isso é decisão humana. Pelo MCP, use `arah_create_task` e `arah_complete_task`.
 
 ---
 

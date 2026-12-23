@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -130,6 +131,9 @@ func TestTimelineRequiresExistingTask(t *testing.T) {
 }
 
 func TestImportPropagatesListErrors(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory permissions do not block writes for this user")
+	}
 	root := t.TempDir()
 	fs := fsstore.New(root)
 	seed := &core.Contract{
@@ -434,4 +438,3 @@ func assertDomainCode(t *testing.T, err error, code string) {
 		t.Fatalf("want %s, got %#v", code, err)
 	}
 }
-

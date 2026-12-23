@@ -77,3 +77,14 @@ execution_control:
     require_completion_evidence: true
     require_blocking_reason: true
     prevent_reroute_after_execution_started: true
+
+# Checks que provam a conclusão de uma tarefa. O CLI executa o comando (sem shell),
+# grava um recibo (exit code + hash da saída) e só então aceita `done`.
+# Agentes citam o id; só um humano declara o comando aqui.
+verification:
+  required: []            # ex.: [test] — exigido em toda tarefa de execução
+  timeout_seconds: 600
+  checks: []
+  # checks:
+  #   - id: test
+  #     command: ["npm", "test"]

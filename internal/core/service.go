@@ -19,6 +19,8 @@ type TaskService struct {
 	Router        ChoreographyResolver
 	Briefings     BriefingWriter     // optional; writes BRIEFING.md on create
 	Consultations ConsultationWriter // optional; structured consultant opinions
+	Verifier      Verifier           // optional; runs human-declared checks on Complete
+	Workspace     Workspace          // optional; confirms that evidence paths exist
 
 	consultMu sync.Mutex // serializes consultation check+reserve within a process
 }
@@ -27,6 +29,10 @@ type TaskService struct {
 type MutateOptions struct {
 	// DryRun plans and validates without persisting state or emitting events.
 	DryRun bool
+	// Verify lists declared check ids the task must pass (Create only).
+	Verify []string
+	// AllowedPaths replaces the scope that the area implies (Create only).
+	AllowedPaths []string
 }
 
 func newEventID() string {
@@ -152,6 +158,24 @@ func (s *TaskService) Create(objective, area string, wc WorkClass, intent Intent
 	c, err := NewContract(objective, area, wc, intent, routing)
 	if err != nil {
 		return nil, err
+	}
+	if paths := unionStrings(nil, opts.AllowedPaths); len(paths) > 0 {
+		for _, p := range paths {
+			if !validScope(p) {
+				return nil, errf("EXECUTION.INVALID_SCOPE", "allowed path must be relative to the repository: "+p,
+					map[string]any{"path": p}, "Use a path such as src/** or README.md")
+			}
+		}
+		c.Scope.AllowedPaths = paths
+	}
+	if ids := unionStrings(nil, opts.Verify); len(ids) > 0 {
+		if s.Verifier == nil {
+			return nil, errf("EXECUTION.VERIFIER_UNAVAILABLE", "no verifier configured", nil)
+		}
+		if err := s.Verifier.Validate(ids); err != nil {
+			return nil, err
+		}
+		c.Execution.VerificationCommands = ids
 	}
 	before := mutateSnapshot{} // create is additive from an empty prior
 	if err := c.Start(); err != nil {
@@ -290,18 +314,148 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 	planned.Execution.CompletionEvidence = append([]string{}, c.Execution.CompletionEvidence...)
 	planned.Result.Evidence = append([]string{}, c.Result.Evidence...)
 	planned.History = append([]HistoryEntry{}, c.History...)
-	if err := planned.Complete(evidence); err != nil {
+	if IsTerminal(planned.State) {
+		return nil, planned.Complete(evidence) // immutable: never run checks for it
+	}
+	checks, err := s.checksFor(&planned)
+	if err != nil {
 		return nil, err
 	}
-	after := snapContract(&planned)
-	if opts.DryRun {
-		return resultOf(&planned, "dry-run:"+path, before, after, opts, false), nil
+	// Cheap validation first, so a bad path does not cost a full test run.
+	if err := planned.checkEvidence(evidence, s.Workspace, len(checks) > 0); err != nil {
+		return nil, err
 	}
+	if opts.DryRun {
+		// Checks are not executed in dry-run; the caller sees which ones are pending.
+		if len(checks) == 0 {
+			if err := planned.finish(evidence); err != nil {
+				return nil, err
+			}
+		}
+		res := resultOf(&planned, "dry-run:"+path, before, snapContract(&planned), opts, false)
+		res.PendingChecks = checks
+		return res, nil
+	}
+	if len(checks) > 0 {
+		receipts, err := s.runChecks(&planned, checks)
+		if err != nil {
+			return nil, err
+		}
+		// Checks can take minutes: someone may have blocked the task meanwhile.
+		fresh, freshPath, err := s.Store.Get(taskID)
+		if err != nil {
+			return nil, err
+		}
+		if fresh.State == StateDone && evidenceSameSet(fresh, evidence) {
+			snap := snapContract(fresh) // another caller finished it with the same evidence
+			return resultOf(fresh, freshPath, snap, snap, opts, true), nil
+		}
+		if IsTerminal(fresh.State) {
+			return nil, fresh.Complete(evidence)
+		}
+		planned = *fresh
+		planned.Execution.CompletionEvidence = append([]string{}, fresh.Execution.CompletionEvidence...)
+		planned.Result.Evidence = append([]string{}, fresh.Result.Evidence...)
+		planned.History = append([]HistoryEntry{}, fresh.History...)
+		planned.Receipts = receipts
+		payload["receipts"] = receipts
+	}
+	if err := planned.finish(evidence); err != nil {
+		return nil, err
+	}
+	payload["evidence_level"] = planned.EvidenceLevel()
+	after := snapContract(&planned)
 	path, err = s.persistTerminal(&planned, ev)
 	if err != nil {
 		return resultOf(&planned, path, before, after, opts, false), err
 	}
 	return resultOf(&planned, path, before, after, opts, false), nil
+}
+
+// checksFor returns the checks a task must pass: project-wide required + per-task.
+func (s *TaskService) checksFor(c *Contract) ([]string, error) {
+	if c.IntentType != IntentExecution {
+		return nil, nil
+	}
+	if s.Verifier == nil {
+		if len(c.Execution.VerificationCommands) > 0 {
+			return nil, errf("EXECUTION.VERIFIER_UNAVAILABLE",
+				"task declares verification checks but no verifier is configured",
+				map[string]any{"task_id": c.TaskID, "checks": c.Execution.VerificationCommands})
+		}
+		return nil, nil
+	}
+	required, err := s.Verifier.Required()
+	if err != nil {
+		return nil, err
+	}
+	ids := unionStrings(required, c.Execution.VerificationCommands)
+	if len(ids) > 0 {
+		if err := s.Verifier.Validate(ids); err != nil {
+			return nil, err
+		}
+	}
+	return ids, nil
+}
+
+func (s *TaskService) runChecks(c *Contract, ids []string) ([]Receipt, error) {
+	receipts, err := s.Verifier.Run(ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range receipts {
+		if r.Passed() {
+			continue
+		}
+		// The task stays open; the failed attempt is part of its timeline.
+		if err := s.emitCorrelated(c, "task.verification_failed", map[string]any{"receipt": r}); err != nil {
+			return nil, errf("STATE.EVENT_APPEND_FAILED", err.Error(), map[string]any{"task_id": c.TaskID})
+		}
+		return nil, errf("EXECUTION.VERIFICATION_FAILED",
+			fmt.Sprintf("check %q failed with exit code %d: %s", r.ID, r.ExitCode, r.Command),
+			map[string]any{"task_id": c.TaskID, "receipt": r, "output_tail": r.OutputTail},
+			"Fix the failure and complete the task again",
+			"Or block the task with a concrete reason")
+	}
+	if len(receipts) != len(ids) {
+		return nil, errf("EXECUTION.VERIFICATION_FAILED", "not every check produced a receipt",
+			map[string]any{"task_id": c.TaskID, "checks": ids})
+	}
+	return receipts, nil
+}
+
+// Reverify runs the checks recorded in a task again and compares the outcome.
+// Hot state is a local file an agent could edit, so an auditor should not trust it alone.
+func (s *TaskService) Reverify(taskID string) (map[string]any, error) {
+	c, _, err := s.Store.Get(taskID)
+	if err != nil {
+		return nil, err
+	}
+	if len(c.Receipts) == 0 {
+		return nil, errf("EXECUTION.NO_RECEIPTS", "task has no receipts to verify again",
+			map[string]any{"task_id": taskID, "evidence_level": c.EvidenceLevel()})
+	}
+	if s.Verifier == nil {
+		return nil, errf("EXECUTION.VERIFIER_UNAVAILABLE", "no verifier configured", nil)
+	}
+	ids := make([]string, 0, len(c.Receipts))
+	for _, r := range c.Receipts {
+		ids = append(ids, r.ID)
+	}
+	if err := s.Verifier.Validate(ids); err != nil {
+		return nil, err
+	}
+	now, err := s.Verifier.Run(ids)
+	if err != nil {
+		return nil, err
+	}
+	confirmed := len(now) == len(c.Receipts)
+	for i := range now {
+		if !now[i].Passed() || now[i].Command != c.Receipts[i].Command {
+			confirmed = false
+		}
+	}
+	return map[string]any{"task_id": taskID, "confirmed": confirmed, "recorded": c.Receipts, "current": now}, nil
 }
 
 // Block records a concrete blocking reason and moves the task to blocked.

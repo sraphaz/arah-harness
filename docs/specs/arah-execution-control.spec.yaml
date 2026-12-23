@@ -89,6 +89,18 @@ acceptance:
     status: covered
     covered_by: scripts/harness/test-execution-control.ps1
 
+  - id: AC-11
+    when: evidência sem arquivo real, com arquivo inexistente ou fora de allowed_paths
+    then: conclusão recusada em Go, MCP e PowerShell
+    status: covered
+    covered_by: internal/core/verification_test.go
+
+  - id: AC-12
+    when: tarefa com check declarado
+    then: o ARAH executa o check; falha mantém a tarefa aberta, sucesso grava recibo
+    status: covered
+    covered_by: internal/mcp/protocol_test.go
+
   - id: AC-10
     when: CLI arah task complete sem -Evidence
     then: exit non-zero

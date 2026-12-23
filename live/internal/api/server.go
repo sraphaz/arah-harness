@@ -15,12 +15,12 @@ import (
 )
 
 type Server struct {
-	Info   *repo.Info
-	Store  *store.Store
-	GH     *github.Adapter
-	mu     sync.Mutex
-	hub    map[*websocket.Conn]struct{}
-	up     websocket.Upgrader
+	Info  *repo.Info
+	Store *store.Store
+	GH    *github.Adapter
+	mu    sync.Mutex
+	hub   map[*websocket.Conn]struct{}
+	up    websocket.Upgrader
 }
 
 func New(info *repo.Info, st *store.Store, gh *github.Adapter) *Server {

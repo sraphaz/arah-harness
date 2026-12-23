@@ -13,5 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Placeholder quality gate
-        run: echo "Configure tests/lint for arah-harness"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then echo "run gofmt -w on:"; echo "$files"; exit 1; fi
+      - name: go vet
+        run: go vet ./... && cd live && go vet ./...

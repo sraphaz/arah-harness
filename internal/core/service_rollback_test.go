@@ -26,9 +26,9 @@ func (f failBriefing) WriteBriefing(c *core.Contract) (string, error) {
 }
 
 type failEvents struct {
-	inner     core.EventStore
-	failOn    string
-	appended  []string
+	inner    core.EventStore
+	failOn   string
+	appended []string
 }
 
 func (f *failEvents) Append(ev core.Event) error {

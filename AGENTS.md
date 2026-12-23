@@ -1,7 +1,7 @@
 ﻿# AGENTS.md — Operação por agentes (ARAH)
 
 **Projeto:** arah-harness  
-**Harness:** ARAH Harness **0.5.0** · TechOrganism + Execution Control
+**Harness:** ARAH Harness (versão em [`VERSION`](VERSION)) · TechOrganism + Execution Control
 
 Fonte de verdade para agentes (Cursor, CI). Procedimentos em `.skills/`; operação profunda em `docs/ops/` (crie se necessário).
 

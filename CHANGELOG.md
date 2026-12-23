@@ -4,6 +4,33 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+### Changed
+
+- **Evidência vaga deixa de concluir tarefas (mudança de comportamento)** — `task complete`
+  exige arquivos reais dentro de `allowed_paths`, ou um check que passe. "Pronto.",
+  "tests pass" e arquivos inexistentes agora falham no CLI Go, no MCP e no PowerShell
+- **Escopo com limite de pasta** — `backend/**` não cobre mais `backend-old/`
+- **README** — começa pelo CLI Go e por um fluxo de 5 minutos; versão em inglês
+
+### Added
+
+- **Checks e recibos** — `verification` em `arah.config.yaml`, `-verify`, `evidence_level`,
+  `arah evidence verify` e nós `receipt` no Evidence Graph (ADR-005)
+- **`-paths` / `paths`** — escopo explícito ao criar uma tarefa
+- **CLI Go: `install`, `update`, `integrate`, `events`, `hook`** — sem PowerShell e sem clone
+- **Claude Code** — `arah integrate claude` registra MCP e hooks, preservando a configuração existente
+- **Benchmark com e sem ARAH** — `benchmarks/`, 10 tarefas com testes ocultos
+- **Release** — binários também com nome estável (`arah-linux-amd64`)
+- **CI** — testes Go em todo push na main, em Linux, macOS e Windows, e teste do fluxo de instalação
+
+### Fixed
+
+- **MCP** — notificações não recebem mais resposta de erro; versão do protocolo é negociada;
+  `tools/call` sem nome devolve `-32602`
+- **Hooks do Cursor** — `arah install` usa `pwsh` em Linux e macOS, onde `powershell` não existe
+
 ## [0.5.1] - 2026-09-01
 
 Release de hardening de governança + primeira publicação com o pipeline de

@@ -2,11 +2,32 @@
 
 Guia premium para adicionar o kernel ARAH a **qualquer repositório** — greenfield ou brownfield — e ativar a dimensão TechOrganism.
 
-**Upstream:** [sraphaz/arah-harness](https://github.com/sraphaz/arah-harness) · **Release:** **v0.5.0**
+**Upstream:** [sraphaz/arah-harness](https://github.com/sraphaz/arah-harness) · **Release:** [mais recente](https://github.com/sraphaz/arah-harness/releases/latest)
 
 ---
 
-## Em 3 comandos
+## CLI Go (recomendado: Linux, macOS e Windows)
+
+Baixe o binário do [Release mais recente](https://github.com/sraphaz/arah-harness/releases/latest)
+ou compile com Go: `go install github.com/sraphaz/arah-harness/cmd/arah@latest`. Depois:
+
+```bash
+cd meu-projeto
+arah install --minimal      # não sobrescreve arquivos existentes
+arah integrate claude       # ou: arah integrate cursor
+arah doctor
+```
+
+`arah update --force` reaplica o kernel depois de atualizar o binário e preserva
+`arah.config.yaml`, `AGENTS.md` e o modo instalado.
+
+| Precisa de PowerShell 7 (`pwsh`) | Não precisa |
+|---|---|
+| `domain sync`, `discover`, `organism`, `evolve`, `regenerate`, hooks do Cursor, workflow `agents-validate` (o runner do GitHub já tem) | `install`, `update`, `integrate`, `task`, `evidence`, `events`, `mcp serve`, `doctor` |
+
+---
+
+## CLI PowerShell — em 3 comandos
 
 ```powershell
 git clone https://github.com/sraphaz/arah-harness.git $env:USERPROFILE\arah-harness
@@ -88,9 +109,9 @@ powershell -ExecutionPolicy Bypass -File $env:ARAH_HARNESS_PATH\cli\arah.ps1 ins
 ```yaml
 harness:
   source: sraphaz/arah-harness
-  version: "0.5.0"
+  version: "0.6.0"
   repository: https://github.com/sraphaz/arah-harness
-  release: v0.5.0
+  release: v0.6.0
 
 project:
   name: meu-projeto
@@ -187,7 +208,7 @@ com registro público de transparência (Rekor).
 
 ```powershell
 git add .agents .skills scripts .cursor arah.config.yaml .arah-version .github AGENTS.md docs
-git commit -m "chore: bootstrap ARAH Harness v0.5.0"
+git commit -m "chore: bootstrap ARAH Harness"
 ```
 
 ---
