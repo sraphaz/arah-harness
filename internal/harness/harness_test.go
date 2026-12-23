@@ -57,6 +57,37 @@ func TestDomainSyncIsStableAndQuotesUnsafeText(t *testing.T) {
 	}
 }
 
+func TestDomainSyncQuotesDottedNumericIDs(t *testing.T) {
+	root := consumer(t)
+	r := harness.Repo{Root: root}
+	put(t, root, "arah.config.yaml", "domains:\n  - id: 1.2\n    name: Numeric domain\n    paths:\n      - internal/harness/**\nspecialists:\n  - id: 2.5\n    stack: Go\n    paths:\n      - internal/harness/**\n")
+	if _, err := r.DomainSync(false); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, root, ".agents/domain/1.2.agent.yaml"); !strings.Contains(got, "id: '1.2'\n") {
+		t.Fatalf("domain id was not quoted:\n%s", got)
+	}
+	if got := get(t, root, ".agents/specialists/2.5.agent.yaml"); !strings.Contains(got, "id: '2.5'\n") {
+		t.Fatalf("specialist id was not quoted:\n%s", got)
+	}
+	if s := r.ValidateManifests(); s.Status != harness.StepOK {
+		t.Fatalf("generated manifests are not valid: %+v", s)
+	}
+	g, err := r.Graph()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, a := range g.Nodes.Agents {
+		found[a.ID] = true
+	}
+	for _, id := range []string{"1.2", "2.5"} {
+		if !found[id] {
+			t.Fatalf("graph lost agent %s", id)
+		}
+	}
+}
+
 func TestExportGraphDoesNotChurn(t *testing.T) {
 	root := consumer(t)
 	r := harness.Repo{Root: root}

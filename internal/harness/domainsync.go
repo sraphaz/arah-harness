@@ -80,7 +80,7 @@ scope:
 guardrails:
   no_merge: true
   consult_only: true
-`, d.ID, scalar(d.Name), block("enrich", d.Enrich, fallback),
+`, scalar(d.ID), scalar(d.Name), block("enrich", d.Enrich, fallback),
 		block("validate", d.Validate, "Verificar aderência às regras de negócio deste domínio."),
 		list(d.Paths, 4), refs)
 }
@@ -101,7 +101,7 @@ scope:
 guardrails:
   no_merge: true
   consult_only: true
-`, s.ID, scalar(name), scalar("Especialista técnico — "+s.Stack), list(s.Paths, 4))
+`, scalar(s.ID), scalar(name), scalar("Especialista técnico — "+s.Stack), list(s.Paths, 4))
 }
 
 // DomainSync generates consultive agents and their choreography from arah.config.yaml.
