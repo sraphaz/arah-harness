@@ -83,6 +83,7 @@ execution_control:
 verification:
   required: []            # ex.: [test] — exigido em toda tarefa de execução
   timeout_seconds: 600
+  scope_check: enforce    # arquivos alterados fora do escopo: enforce | warn | off
   checks: []
   # checks:
   #   - id: test

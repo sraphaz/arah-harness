@@ -12,7 +12,8 @@
 - **Done** checks declarados, recibos e `evidence_level` ([ADR-005](adr/005-verifiable-evidence.md))
 - **Done** `arah install` / `update` / `integrate` em Go; hooks do Claude Code sem PowerShell
 - **Done** benchmark com e sem ARAH (tarefas e runner)
-- **Next** publicar o primeiro resultado do benchmark, incluindo as falhas
+- **Done** primeiro piloto do benchmark: empate, e nenhum agente usou o ARAH
+- **Next** tornar o fluxo difícil de pular (hook que cobra a tarefa ao encerrar a sessão) e repetir o benchmark com tarefas mais difíceis
 - **Done (0.7)** uso diário sem PowerShell: `validate`, `gates`, `domain sync`, `export-graph`, `skill`, `hooks`
 - **Next** hooks do Cursor em Go
 - **Next** `discover`, `organism`, `evolve` e `regenerate` em Go

@@ -303,9 +303,8 @@ function ConvertTo-EcpContractYaml {
     } else {
         [void]$sb.AppendLine('history: []')
     }
-    # Recibos são gerados pelo CLI Go; o PowerShell só os preserva.
+    # Recibos e baseline são gerados pelo CLI Go; o PowerShell só os preserva.
     if ($Contract.Contains('receipts_raw') -and $Contract.receipts_raw) {
-        [void]$sb.AppendLine('receipts:')
         foreach ($l in @($Contract.receipts_raw)) { [void]$sb.AppendLine($l) }
     }
     return $sb.ToString()
@@ -372,7 +371,7 @@ function ConvertFrom-EcpContractYaml {
     $hist = $null
     foreach ($line in $lines) {
         if ($line -match '^\s*$' -or $line -match '^\s*#') { continue }
-        if ($line -match '^receipts:') { $section = 'receipts'; $sub = ''; continue }
+        if ($line -match '^(receipts|baseline):') { $section = 'receipts'; $sub = ''; $c.receipts_raw += $line; continue }
         if ($section -eq 'receipts' -and $line -match '^\s') { $c.receipts_raw += $line; continue }
         if ($line -match '^(version|task_id|objective|work_class|intent_type|state|primary_executor|choreography_rule):\s*') {
             $key = $Matches[1]

@@ -21,6 +21,7 @@ type TaskService struct {
 	Consultations ConsultationWriter // optional; structured consultant opinions
 	Verifier      Verifier           // optional; runs human-declared checks on Complete
 	Workspace     Workspace          // optional; confirms that evidence paths exist
+	Changes       ChangeTracker      // optional; compares real changes with the scope
 
 	consultMu sync.Mutex // serializes consultation check+reserve within a process
 }
@@ -177,6 +178,11 @@ func (s *TaskService) Create(objective, area string, wc WorkClass, intent Intent
 		}
 		c.Execution.VerificationCommands = ids
 	}
+	if s.Changes != nil && !opts.DryRun {
+		if c.Baseline, err = s.Changes.Baseline(); err != nil {
+			return nil, errf("EXECUTION.CHANGES_UNKNOWN", "could not record the working tree: "+err.Error(), nil)
+		}
+	}
 	before := mutateSnapshot{} // create is additive from an empty prior
 	if err := c.Start(); err != nil {
 		return nil, err
@@ -325,6 +331,10 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 	if err := planned.checkEvidence(evidence, s.Workspace, len(checks) > 0); err != nil {
 		return nil, err
 	}
+	inside, outside, err := s.checkChanges(&planned)
+	if err != nil {
+		return nil, err
+	}
 	if opts.DryRun {
 		// Checks are not executed in dry-run; the caller sees which ones are pending.
 		if len(checks) == 0 {
@@ -363,13 +373,22 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 	if err := planned.finish(evidence); err != nil {
 		return nil, err
 	}
+	planned.Result.ChangedFiles = unionStrings(planned.Result.ChangedFiles, inside)
+	if len(inside) > 0 {
+		payload["changed_files"] = inside
+	}
+	if len(outside) > 0 { // scope_check: warn
+		payload["out_of_scope"] = outside
+	}
 	payload["evidence_level"] = planned.EvidenceLevel()
 	after := snapContract(&planned)
 	path, err = s.persistTerminal(&planned, ev)
 	if err != nil {
 		return resultOf(&planned, path, before, after, opts, false), err
 	}
-	return resultOf(&planned, path, before, after, opts, false), nil
+	res := resultOf(&planned, path, before, after, opts, false)
+	res.OutOfScope = outside
+	return res, nil
 }
 
 // checksFor returns the checks a task must pass: project-wide required + per-task.

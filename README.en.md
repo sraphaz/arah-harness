@@ -14,7 +14,7 @@
 ARAH puts rules around the coding agents in your repository. Each task has **one** owner, a limit on which files it may change, and a clear end: `done`, with checked evidence, or `blocked`, with a reason. A human always does the merge.
 
 - **"Tests pass" is not enough.** ARAH runs the checks you declared and keeps a receipt: command, exit code and output hash.
-- **Scope that holds.** Evidence that names a missing or out-of-scope file is rejected.
+- **Scope that holds.** Evidence that names a missing file is rejected, and `git` shows what changed outside the scope even when the agent does not say so.
 - **Everything stays in your repository.** One binary, local SQLite, no server, no account.
 - **Works with your agent.** MCP for Claude Code, Cursor and other clients, or the CLI alone.
 
@@ -91,7 +91,9 @@ flowchart LR
 
 ## Does it help?
 
-We have not published a result yet. The [benchmark](benchmarks/README.md) is ready: 10 tasks with hidden tests, with and without ARAH, measuring correctness, scope, time and tokens. We will publish failures too.
+**We have not proved that yet.** In the first [pilot](benchmarks/results/2026-12-23-pilot/README.md), with 10 small tasks, agents solved 10 of 10 with and without ARAH. None of the agents with ARAH actually used it: an instruction in `AGENTS.md` was not enough.
+
+What tests do prove is the mechanism: when a task goes through ARAH, false evidence, failing checks and out-of-scope changes are stopped. Next, we will make the flow hard to skip and repeat with harder tasks. Method and code: [benchmark](benchmarks/README.md).
 
 ## Commands
 

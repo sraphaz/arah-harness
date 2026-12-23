@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-23T15:53:35Z",
+  "generated_at": "2026-12-23T16:51:03Z",
   "files": {
     ".agents/README.md": "f51620a9d9a0ccd2952e35e995939ad092d72485804692fbcf86d336c614f428",
     ".agents/agent-graph.schema.yaml": "ee506d1f877693c7dfcdbe26f3d284facc0446f1b84bc0eb65f7f18d29427c24",
@@ -82,7 +82,7 @@
     "scripts/agents/emit-execution-evidence.ps1": "11d49df4db7f4f0a0c599c711303c70988156ae3565c83549c91895d2a08343d",
     "scripts/agents/evolve-harness.ps1": "d94d77086e227303380ab8930abe87a7cddaf3ce70ba7d4a06a2ef0b2b9e303d",
     "scripts/agents/execute-task.ps1": "6afed7f3e5f10777c8f46f58539e265977bf17e6436995f52a9336a89fdee41e",
-    "scripts/agents/execution-lib.ps1": "8f3a202d43bbb3b200628d260aa70decde3b98e2dc064fabd05eac52952232d1",
+    "scripts/agents/execution-lib.ps1": "d210d70707ac212ff299aeaf24b6850fe7415cc98d6e1133572d57361f01c6be",
     "scripts/agents/export-agent-graph.ps1": "b04cd8152393d49d0b420434e522d9d6bde0dcb615b177390f78ad971f6312cf",
     "scripts/agents/get-choreography-rules.ps1": "454015db5281391fb11549c88273861f1072280c11dd7625510d41616b49b946",
     "scripts/agents/graphify-knowledge-graph.ps1": "63c225db7d8bb7974d870fbac1833888f4e74ff58ff5a417fc4ba814a843d8f6",
@@ -109,7 +109,7 @@
     "scripts/harness/harness-model-lib.ps1": "029a612fd6db15c9b68a4998c3988cf997befa091903e6b2f9ffa63b09f87e84",
     "scripts/harness/run-harness.ps1": "dccc1fcf18fe44afc29117ceb6f138c90b37a80ee50bd0fe4ba15a3447dbc4bf",
     "scripts/harness/test-assess-repo.ps1": "8fbdf0683a3a55a189495b0b1ebef1826a3f94462f125de8223d5d7612cfe6d7",
-    "scripts/harness/test-execution-control.ps1": "78fc803e80863c2c9c16ab00250c396f0d095cdaf869bbf692f3ade52f3f59c4",
+    "scripts/harness/test-execution-control.ps1": "84a70df7d41e2c816281f5f2890ccb76c2ba728555fe984ccce69b71f562325b",
     "scripts/harness/test-slice-compose.ps1": "bccb54df5cdcfc9e5b49d859aac67cce3c9699cfed5ceb117c56b24a10c38b2c",
     "scripts/harness/validate-agent-graph.ps1": "a9445bf90b8df596449fbe8e9e29039ac99f8ccf2e3bbe02c509b865ab63a439",
     "scripts/harness/validate-execution-contract.ps1": "7cc053eac52d2d98923c13aee87f384b1d9ab3aa748d7d8568c872c6caac93c4",

@@ -114,6 +114,7 @@ func newTaskService(root string) (*core.TaskService, error) {
 		Consultations: fsstore.New(root),
 		Verifier:      workspace.New(root),
 		Workspace:     workspace.New(root),
+		Changes:       workspace.New(root),
 	}, nil
 }
 
@@ -405,6 +406,9 @@ func emitMutation(jsonOut bool, res *core.MutationResult, err error) int {
 	if err != nil {
 		return failEnv(jsonOut, domainEnv(err))
 	}
+	if len(res.OutOfScope) > 0 {
+		fmt.Fprintf(os.Stderr, "warning: changed outside allowed_paths: %s\n", strings.Join(res.OutOfScope, ", "))
+	}
 	if len(res.PendingChecks) > 0 && !jsonOut {
 		fmt.Printf("pending checks (not run in dry-run): %s\n", strings.Join(res.PendingChecks, ", "))
 	}
@@ -431,6 +435,7 @@ func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun boo
 		"evidence":          c.Execution.CompletionEvidence,
 		"evidence_level":    c.EvidenceLevel(),
 		"receipts":          c.Receipts,
+		"changed_files":     c.Result.ChangedFiles,
 		"blocking_reason":   c.Result.BlockingReason,
 	}
 	if len(pending) > 0 {

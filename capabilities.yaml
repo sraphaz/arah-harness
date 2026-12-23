@@ -99,7 +99,7 @@ experimental:
     notes: arah integrate claude — MCP + hooks sem PowerShell
   - id: benchmark-with-without
     name: Benchmark com e sem ARAH
-    notes: 10 tarefas com testes ocultos; ainda sem resultado publicado
+    notes: 10 tarefas com testes ocultos; piloto de 2026-12-23 sem benefício medido
   - id: live-console
     name: ARAH Live Console
     notes: live/arah-live + website/console (mock fallback)

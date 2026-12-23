@@ -51,6 +51,7 @@ type config struct {
 	Verification struct {
 		Required       []string `yaml:"required"`
 		TimeoutSeconds int      `yaml:"timeout_seconds"`
+		ScopeCheck     string   `yaml:"scope_check"` // enforce (default), warn, off
 		Checks         []check  `yaml:"checks"`
 	} `yaml:"verification"`
 }

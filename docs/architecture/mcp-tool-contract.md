@@ -73,7 +73,7 @@ Returns `diff`, `evidence_level` (`declared` \| `verified`) and `receipts`. A dr
 lists `pending_checks` instead of running them.
 
 Errors: `COMPLETION_EVIDENCE_REQUIRED`, `EVIDENCE_PATH_NOT_FOUND`, `PATH_OUT_OF_SCOPE`,
-`VERIFICATION_FAILED`, `UNKNOWN_CHECK` (all prefixed `EXECUTION.`).
+`CHANGES_OUT_OF_SCOPE`, `VERIFICATION_FAILED`, `UNKNOWN_CHECK` (all prefixed `EXECUTION.`).
 
 Re-complete with the same evidence on an already-done
 task is **idempotent** (`idempotent: true`, empty diff, no Save/emit).

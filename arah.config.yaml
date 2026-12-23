@@ -94,6 +94,7 @@ execution_control:
 verification:
   required: []
   timeout_seconds: 900
+  scope_check: enforce    # arquivos alterados fora do escopo: enforce | warn | off
   checks:
     - id: go-test
       command: ["go", "test", "./..."]

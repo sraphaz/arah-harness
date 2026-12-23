@@ -14,7 +14,7 @@
 O ARAH coloca regras em volta dos agentes de código do seu repositório. Cada tarefa tem **um** responsável, um limite de arquivos e um fim claro: `done`, com evidência conferida, ou `blocked`, com motivo. O merge é sempre humano.
 
 - **"Os testes passam" não basta.** O ARAH executa os checks que você declarou e guarda um recibo: comando, exit code e hash da saída.
-- **Escopo de verdade.** Evidência com arquivo inexistente ou fora do combinado é recusada.
+- **Escopo de verdade.** Evidência com arquivo inexistente é recusada, e o `git` mostra o que mudou fora do combinado, mesmo que o agente não conte.
 - **Tudo no seu repositório.** Um binário, SQLite local, sem servidor e sem conta.
 - **Funciona com o seu agente.** MCP para Claude Code, Cursor e outros clientes, ou só o CLI.
 
@@ -91,7 +91,9 @@ flowchart LR
 
 ## Ajuda mesmo?
 
-Ainda não publicamos um resultado. O [benchmark](benchmarks/README.md) está pronto: 10 tarefas com testes ocultos, com e sem ARAH, medindo acerto, escopo, tempo e tokens. Vamos publicar também o que der errado.
+**Ainda não provamos que sim.** No primeiro [piloto](benchmarks/results/2026-12-23-pilot/README.md), com 10 tarefas pequenas, os agentes acertaram 10 de 10 com e sem ARAH. Nenhum dos agentes com ARAH chegou a usá-lo: só a instrução no `AGENTS.md` não bastou.
+
+O que está provado por testes é o mecanismo: quando a tarefa passa pelo ARAH, evidência falsa, check que falha e mudança fora do escopo são barrados. O próximo passo é tornar o fluxo difícil de pular e repetir com tarefas mais difíceis. Método e código: [benchmark](benchmarks/README.md).
 
 ## Comandos
 

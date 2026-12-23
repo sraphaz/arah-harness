@@ -37,9 +37,15 @@ done
 arah task complete -task-id "$id" -evidence "src/app.txt updated" | grep "evidence level: declared"
 
 id=$(new_task -verify whitespace)
-arah task complete -task-id "$id" -evidence "src/app.txt updated" | tee out.txt
-grep -q "evidence level: verified" out.txt
-grep -q "exit=0" out.txt
+
+# O agente altera um arquivo fora do escopo e não o cita: o git mostra.
+echo "x" > stray.txt
+if arah task complete -task-id "$id" -evidence "src/app.txt updated"; then echo "FAIL: missed an undeclared change"; exit 1; fi
+rm stray.txt
+arah task complete -task-id "$id" -evidence "src/app.txt updated" > .arah/local/out.txt
+cat .arah/local/out.txt
+grep -q "evidence level: verified" .arah/local/out.txt
+grep -q "exit=0" .arah/local/out.txt
 arah evidence verify -task-id "$id" | grep -q '"confirmed": *true'
 arah task timeline -task-id "$id"
 

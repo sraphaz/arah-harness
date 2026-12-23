@@ -8,6 +8,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ### Added
 
+- **Escopo conferido pelo git** — `task complete` recusa mudanças fora de `allowed_paths`
+  mesmo que o agente não as cite; `verification.scope_check: enforce|warn|off`
+- **Primeiro piloto do benchmark** — empate em 10/10; nenhum agente usou o ARAH por conta própria
 - **Uso diário sem PowerShell** — `arah validate`, `gates`, `domain sync`, `export-graph`,
   `skill list|run` e `hooks install` em Go; o CI roda o fluxo em um Linux sem `pwsh`
 - **`run.command` nas skills** — automatiza uma skill com uma lista de argumentos, em qualquer sistema
