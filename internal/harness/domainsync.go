@@ -20,7 +20,7 @@ type Output struct {
 }
 
 var (
-	safeID     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+	safeID     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	updatedRow = regexp.MustCompile(`(?m)^updated: .*$`)
 )
 
@@ -117,8 +117,12 @@ func (r Repo) DomainSync(dryRun bool) ([]Output, error) {
 	count := 0
 	add := func(items []configItem, dir, prefix, kind string, render func(configItem) string) error {
 		for _, it := range items {
+			it.ID = strings.TrimSpace(it.ID)
+			if it.ID == "" {
+				continue
+			}
 			if !safeID.MatchString(it.ID) {
-				return fmt.Errorf("arah.config.yaml: %s id %q must use only letters, digits, - and _", kind, it.ID)
+				return fmt.Errorf("arah.config.yaml: %s id %q must use only letters, digits, ., - and _", kind, it.ID)
 			}
 			outs = append(outs, Output{Path: ".agents/" + dir + "/" + it.ID + ".agent.yaml", content: render(it)})
 			if len(it.Paths) == 0 {

@@ -132,6 +132,20 @@ func TestSkillModes(t *testing.T) {
 	}
 }
 
+func TestRunTestsDefaultsToBackend(t *testing.T) {
+	root := consumer(t)
+	r := harness.Repo{Root: root}
+	put(t, root, "arah.config.yaml", "tests:\n  backend: printf backend\n  frontend: printf frontend\n")
+	var out bytes.Buffer
+	if _, err := r.RunSkill("run-tests", "", nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "Running (backend): printf backend") || strings.Contains(got, "frontend") {
+		t.Fatalf("unexpected output:\n%s", got)
+	}
+}
+
 func TestSecretScan(t *testing.T) {
 	root := consumer(t)
 	git := func(args ...string) {
@@ -164,6 +178,12 @@ func TestSecretScan(t *testing.T) {
 	if s.Status != harness.StepFailed || !strings.Contains(s.Errors[0], "app.txt") || strings.Contains(strings.Join(s.Errors, ""), value) {
 		t.Fatalf("%+v", s)
 	}
+	put(t, root, "docs/_meta/runs/my run.json", "api_key='x'\nvalue "+strings.ToLower(value)+"\n")
+	git("add", "-A")
+	s = scan("nope")
+	if s.Status != harness.StepFailed || !strings.Contains(strings.Join(s.Errors, "\n"), "docs/_meta/runs/my run.json") {
+		t.Fatalf("%+v", s)
+	}
 }
 
 func TestInstalledDrift(t *testing.T) {
@@ -194,6 +214,12 @@ func TestRuntimeAndSpecs(t *testing.T) {
 	if s := r.ValidateSpecs(); s.Status != harness.StepSkipped {
 		t.Fatalf("a template is not a spec: %+v", s)
 	}
+	if err := os.RemoveAll(filepath.Join(root, "docs", "specs")); err != nil {
+		t.Fatal(err)
+	}
+	if s := r.ValidateSpecs(); s.Status != harness.StepFailed || len(s.Errors) != 1 || !strings.Contains(s.Errors[0], "docs/specs does not exist") {
+		t.Fatalf("%+v", s)
+	}
 	put(t, root, "docs/specs/a.spec.yaml", "id: a\ntitle: A\n")
 	put(t, root, "docs/specs/b.md", "# no front matter\n")
 	if s := r.ValidateSpecs(); len(s.Errors) != 2 {
@@ -211,5 +237,20 @@ func TestRuntimeAndSpecs(t *testing.T) {
 	put(t, root, "agents/choreography.yaml", fill("draft-writer", "harness-runner"))
 	if s := r.ValidateRuntime(); s.Status != harness.StepFailed {
 		t.Fatalf("wrong order accepted: %+v", s)
+	}
+}
+
+func TestDomainSyncAllowsDotsAndSkipsEmptyIDs(t *testing.T) {
+	root := consumer(t)
+	r := harness.Repo{Root: root}
+	put(t, root, "arah.config.yaml", "domains:\n  - id:\n    name: Ignored\n  - id: billing.api\n    name: Billing API\n")
+	if _, err := r.DomainSync(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".agents/domain/billing.api.agent.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".agents/domain/.agent.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("empty id wrote a file: %v", err)
 	}
 }

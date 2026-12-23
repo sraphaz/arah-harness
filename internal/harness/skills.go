@@ -166,12 +166,9 @@ func (r Repo) runTests(area string, out io.Writer) error {
 		return err
 	}
 	if area == "" {
-		area = "all"
+		area = "backend"
 	}
 	areas := []string{area}
-	if area == "all" && cfg.Tests["all"] == "" {
-		areas = []string{"backend", "frontend"}
-	}
 	ran := 0
 	for _, a := range areas {
 		line := strings.TrimSpace(cfg.Tests[a])
@@ -180,10 +177,7 @@ func (r Repo) runTests(area string, out io.Writer) error {
 		}
 		ran++
 		fmt.Fprintf(out, "Running (%s): %s\n", a, line)
-		argv := []string{"sh", "-c", line}
-		if runtime.GOOS == "windows" {
-			argv = []string{"powershell", "-NoProfile", "-Command", line + "; exit $LASTEXITCODE"}
-		}
+		argv := testCommand(line, runtime.GOOS, pwsh())
 		if err := r.run(out, argv); err != nil {
 			return err
 		}
@@ -192,6 +186,23 @@ func (r Repo) runTests(area string, out io.Writer) error {
 		return fmt.Errorf("%w: no test command for area '%s' in arah.config.yaml (tests.%s)", ErrNotAutomated, area, area)
 	}
 	return nil
+}
+
+func testCommand(line, goos, pwshPath string) []string {
+	if goos != "windows" {
+		return []string{"sh", "-c", line}
+	}
+	if pwshPath != "" {
+		return []string{pwshPath, "-NoProfile", "-Command", line + "; exit $LASTEXITCODE"}
+	}
+	if strings.Contains(line, "&&") || strings.Contains(line, "||") {
+		shell := os.Getenv("COMSPEC")
+		if shell == "" {
+			shell = "cmd.exe"
+		}
+		return []string{shell, "/D", "/S", "/C", line}
+	}
+	return []string{"powershell", "-NoProfile", "-Command", line + "; exit $LASTEXITCODE"}
 }
 
 func (r Repo) run(out io.Writer, argv []string) error {
@@ -288,10 +299,10 @@ func (r Repo) depAudit() Step {
 }
 
 var secretRes = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)\bapi_key\s*=\s*['"]?[^\s'"$]{8,}`),
+	regexp.MustCompile(`(?i)\bapi_key\s*=`),
 	regexp.MustCompile(`(?i)\bpassword\s*=\s*['"][^'"]+`),
 	regexp.MustCompile(`(?i)\bsecret\s*=\s*['"][^'"]+`),
-	regexp.MustCompile(`\b(?:ghp_|sk-|AKIA)[A-Za-z0-9]{16,}`),
+	regexp.MustCompile(`(?i)(ghp_|sk-|AKIA)[A-Za-z0-9]{16,}`),
 }
 
 func looksSecret(line string) bool {
@@ -332,8 +343,11 @@ func (r Repo) secretScan(base string) Step {
 			}
 		}
 	}
-	files, _ := git("ls-files", "--", "docs/_meta/runs", ".arah")
-	for _, f := range strings.Fields(files) {
+	files, _ := git("ls-files", "-z", "--", "docs/_meta/runs", ".arah")
+	for _, f := range strings.Split(strings.TrimSuffix(files, "\x00"), "\x00") {
+		if f == "" {
+			continue
+		}
 		raw, err := os.ReadFile(r.path(f))
 		if err != nil {
 			continue
