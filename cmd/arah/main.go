@@ -140,7 +140,7 @@ func runTask(root string, args []string, jsonOut bool) int {
 			id = rest[0]
 		}
 		c, path, err := svc.Get(id)
-		return emitTask(jsonOut, c, path, err, false, "", false)
+		return emitTask(jsonOut, c, path, err, false, "", false, nil)
 	case "complete":
 		id := flagValue(rest, "-task-id", "--task-id", "")
 		ev := flagValues(rest, "-evidence", "--evidence")
@@ -395,10 +395,10 @@ func emitMutation(jsonOut bool, res *core.MutationResult, err error) int {
 	if len(res.PendingChecks) > 0 && !jsonOut {
 		fmt.Printf("pending checks (not run in dry-run): %s\n", strings.Join(res.PendingChecks, ", "))
 	}
-	return emitTask(jsonOut, res.Contract, res.Path, nil, res.DryRun, res.Diff, res.Idempotent)
+	return emitTask(jsonOut, res.Contract, res.Path, nil, res.DryRun, res.Diff, res.Idempotent, res.PendingChecks)
 }
 
-func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun bool, diff string, idempotent bool) int {
+func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun bool, diff string, idempotent bool, pendingChecks []string) int {
 	if err != nil {
 		return failEnv(jsonOut, domainEnv(err))
 	}
@@ -419,6 +419,9 @@ func emitTask(jsonOut bool, c *core.Contract, path string, err error, dryRun boo
 		"evidence_level":    c.EvidenceLevel(),
 		"receipts":          c.Receipts,
 		"blocking_reason":   c.Result.BlockingReason,
+	}
+	if len(pendingChecks) > 0 {
+		data["pending_checks"] = pendingChecks
 	}
 	if jsonOut {
 		return envelope.WriteJSON(os.Stdout, envelope.OK(data))

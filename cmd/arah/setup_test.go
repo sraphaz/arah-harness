@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -8,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sraphaz/arah-harness/internal/adapters/sqlitestore"
+	"github.com/sraphaz/arah-harness/internal/core"
 )
 
 func TestHookStoresOnlyToolAndPath(t *testing.T) {
@@ -49,5 +52,38 @@ func TestFlagValues(t *testing.T) {
 	got := flagValues([]string{"-verify", "a", "x", "--verify=b", "-verify"}, "-verify", "--verify")
 	if !reflect.DeepEqual(got, []string{"a", "b"}) {
 		t.Fatal(got)
+	}
+}
+
+func TestEmitTaskJSONIncludesPendingChecks(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	old := os.Stdout
+	os.Stdout = w
+	defer func() { os.Stdout = old }()
+
+	c := &core.Contract{TaskID: "task-1", State: core.StateExecuting, PrimaryExecutor: "backend"}
+	done := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(r)
+		done <- string(b)
+	}()
+	if code := emitTask(true, c, "dry-run:path", nil, true, "", false, []string{"lint", "test"}); code != 0 {
+		t.Fatalf("code=%d", code)
+	}
+	_ = w.Close()
+
+	var env struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(<-done), &env); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := env.Data["pending_checks"].([]any)
+	if !ok || !reflect.DeepEqual(got, []any{"lint", "test"}) {
+		t.Fatalf("pending_checks=%v", env.Data["pending_checks"])
 	}
 }

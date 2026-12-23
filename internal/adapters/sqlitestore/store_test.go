@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -14,6 +15,26 @@ import (
 	"github.com/sraphaz/arah-harness/internal/adapters/sqlitestore"
 	"github.com/sraphaz/arah-harness/internal/core"
 )
+
+type blockingVerifier struct {
+	block func()
+}
+
+func (v *blockingVerifier) Required() ([]string, error) { return []string{"slow"}, nil }
+
+func (v *blockingVerifier) Validate(ids []string) error { return nil }
+
+func (v *blockingVerifier) Run(ids []string) ([]core.Receipt, error) {
+	if v.block != nil {
+		v.block()
+		v.block = nil
+	}
+	var out []core.Receipt
+	for _, id := range ids {
+		out = append(out, core.Receipt{ID: id, Command: "run " + id, OutputSHA256: strings.Repeat("a", 64)})
+	}
+	return out, nil
+}
 
 func TestSQLiteLifecycleAndMigration(t *testing.T) {
 	root := t.TempDir()
@@ -345,6 +366,43 @@ func TestIdempotentCompleteReconcilesMissingEvent(t *testing.T) {
 	}
 	if completed != 1 {
 		t.Fatalf("duplicate completed events: %d", completed)
+	}
+}
+
+func TestCompleteDoesNotOverwriteConcurrentBlock(t *testing.T) {
+	root := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(root, ".agents"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, ".agents", "choreography.yaml"), []byte("version: 2\nrules: []\n"), 0o644)
+	store, err := sqlitestore.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	svc := &core.TaskService{Store: store, Events: store, Router: choreography.New(root)}
+	created, err := svc.Create("concurrent block", "backend", core.WorkStandard, core.IntentExecution, core.MutateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Verifier = &blockingVerifier{block: func() {
+		blocker := &core.TaskService{Store: store, Events: store, Router: choreography.New(root)}
+		if _, err := blocker.Block(created.Contract.TaskID, "missing secret", core.MutateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}}
+
+	_, err = svc.Complete(created.Contract.TaskID, []string{"internal/adapters/sqlitestore/store.go updated"}, core.MutateOptions{})
+	assertDomainCode(t, err, "EXECUTION.TERMINAL_STATE_IMMUTABLE")
+
+	got, _, err := store.Get(created.Contract.TaskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != core.StateBlocked {
+		t.Fatalf("state=%s", got.State)
+	}
+	if got.Result.BlockingReason == nil || *got.Result.BlockingReason != "missing secret" {
+		t.Fatalf("blocking_reason=%v", got.Result.BlockingReason)
 	}
 }
 

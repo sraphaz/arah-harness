@@ -144,13 +144,40 @@ func (r *Repo) exec(c check, timeout time.Duration) core.Receipt {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var buf bytes.Buffer
-	cmd := exec.CommandContext(ctx, c.Command[0], c.Command[1:]...)
+	cmd := exec.Command(c.Command[0], c.Command[1:]...)
 	cmd.Dir = r.Root
 	// Output goes to the buffer only: stdout belongs to the MCP transport.
 	cmd.Stdout, cmd.Stderr = &buf, &buf
-	cmd.WaitDelay = 5 * time.Second // do not hang on orphaned grandchildren
 	start := time.Now()
-	err := cmd.Run()
+	configureProcessGroup(cmd)
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintf(&buf, "arah: %v", err)
+		sum := sha256.Sum256(buf.Bytes())
+		tail := buf.Bytes()
+		if len(tail) > tailBytes {
+			tail = tail[len(tail)-tailBytes:]
+		}
+		return core.Receipt{
+			ID:           c.ID,
+			Command:      strings.Join(c.Command, " "),
+			ExitCode:     exitNotStarted,
+			OutputSHA256: hex.EncodeToString(sum[:]),
+			DurationMS:   time.Since(start).Milliseconds(),
+			StartedAt:    start.UTC().Format(time.RFC3339),
+			OutputTail:   strings.ToValidUTF8(string(tail), "?"),
+		}
+	}
+	wait := make(chan error, 1)
+	go func() {
+		wait <- cmd.Wait()
+	}()
+	var err error
+	select {
+	case err = <-wait:
+	case <-ctx.Done():
+		killProcessTree(cmd)
+		err = <-wait
+	}
 
 	code := 0
 	var exit *exec.ExitError

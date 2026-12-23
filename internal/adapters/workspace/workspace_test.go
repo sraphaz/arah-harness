@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,19 @@ func TestMain(m *testing.M) {
 		os.Stdout.WriteString("boom $HOME")
 		os.Exit(3)
 	case "hang":
+		time.Sleep(time.Minute)
+	case "spawn-child":
+		cmd := exec.Command(os.Args[0])
+		cmd.Env = append(os.Environ(), "ARAH_CHECK=child-writer")
+		if err := cmd.Start(); err != nil {
+			os.Stderr.WriteString(err.Error())
+			os.Exit(1)
+		}
+		os.Stdout.WriteString("spawned")
+		time.Sleep(time.Minute)
+	case "child-writer":
+		time.Sleep(2 * time.Second)
+		_ = os.WriteFile(os.Getenv("ARAH_MARKER"), []byte("alive"), 0o644)
 		time.Sleep(time.Minute)
 	}
 	os.Exit(m.Run())
@@ -76,6 +90,27 @@ func TestTimeoutAndMissingCommandFail(t *testing.T) {
 	got, err = repo(t, "verification:\n  checks:\n    - {id: a, command: [arah-no-such-command]}\n").Run([]string{"a"})
 	if err != nil || got[0].Passed() {
 		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestTimeoutKillsChildProcesses(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("process-group enforcement is only supported on non-Windows platforms")
+	}
+	marker := filepath.Join(t.TempDir(), "child-alive")
+	t.Setenv("ARAH_CHECK", "spawn-child")
+	t.Setenv("ARAH_MARKER", marker)
+	got, err := repo(t, "verification:\n  timeout_seconds: 1\n  checks:\n    - {id: a, command: [EXE]}\n").Run([]string{"a"})
+	if err != nil || got[0].ExitCode != 124 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(marker); os.IsNotExist(err) {
+			time.Sleep(100 * time.Millisecond)
+			continue
+		}
+		t.Fatal("timed-out child process survived and wrote to the workspace")
 	}
 }
 

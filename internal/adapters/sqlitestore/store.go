@@ -537,6 +537,25 @@ func (s *Store) ApplyTerminal(c *core.Contract, ev core.Event) (string, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var currentState string
+	err = tx.QueryRow(`SELECT state FROM tasks WHERE task_id = ?`, c.TaskID).Scan(&currentState)
+	switch {
+	case err == sql.ErrNoRows:
+		return "", &core.DomainError{
+			Code:    "EXECUTION.TASK_NOT_FOUND",
+			Message: "task not found: " + c.TaskID,
+			Details: map[string]any{"task_id": c.TaskID},
+		}
+	case err != nil:
+		return "", err
+	case core.IsTerminal(core.State(currentState)):
+		return "", &core.DomainError{
+			Code:    "EXECUTION.TERMINAL_STATE_IMMUTABLE",
+			Message: fmt.Sprintf("task is terminal (%s)", currentState),
+			Details: map[string]any{"task_id": c.TaskID},
+		}
+	}
+
 	bucket := bucketOf(c.State)
 	_, err = tx.Exec(`
 INSERT INTO tasks(task_id, state, bucket, primary_executor, objective, work_class, intent_type, choreography_rule, contract_yaml, updated_at)

@@ -102,7 +102,7 @@ func Install(o Options) (*Report, error) {
 		}
 	}
 	for _, d := range []string{"docs/_meta", ".agents/domain", ".agents/specialists"} {
-		if err := os.MkdirAll(filepath.Join(o.Target, filepath.FromSlash(d)), 0o755); err != nil {
+		if err := mkdirAllNoSymlink(filepath.Join(o.Target, filepath.FromSlash(d))); err != nil {
 			return nil, err
 		}
 	}
@@ -159,12 +159,12 @@ func (o Options) kernelAndSchemas(rep *Report) error {
 
 // portableHooks points Cursor hooks at pwsh: `powershell` only exists on Windows.
 func portableHooks(file string, rep *Report) error {
-	raw, err := os.ReadFile(file)
+	raw, err := readFileNoSymlink(file)
 	if err != nil {
 		return err
 	}
 	raw = bytes.ReplaceAll(raw, []byte(`"powershell -NoProfile`), []byte(`"pwsh -NoProfile`))
-	if err := os.WriteFile(file, raw, 0o644); err != nil {
+	if err := writeFileNoSymlink(file, raw, 0o644); err != nil {
 		return err
 	}
 	if _, err := exec.LookPath("pwsh"); err != nil {
@@ -184,10 +184,7 @@ func (o Options) write(rep *Report, rel string, raw []byte, overwrite bool) erro
 			return nil
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(dst, raw, 0o644); err != nil {
+	if err := writeFileNoSymlink(dst, raw, 0o644); err != nil {
 		return err
 	}
 	rep.Written = append(rep.Written, path.Clean(rel))
@@ -201,7 +198,7 @@ func (o Options) finish(rep *Report) error {
 		return err
 	}
 	gi := filepath.Join(o.Target, ".gitignore")
-	raw, err := os.ReadFile(gi)
+	raw, err := readFileNoSymlink(gi)
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -212,7 +209,7 @@ func (o Options) finish(rep *Report) error {
 	if text != "" {
 		text = strings.TrimRight(text, "\r\n") + "\n\n"
 	}
-	if err := os.WriteFile(gi, []byte(text+ignoreBlock), 0o644); err != nil {
+	if err := writeFileNoSymlink(gi, []byte(text+ignoreBlock), 0o644); err != nil {
 		return err
 	}
 	rep.Written = append(rep.Written, ".gitignore")

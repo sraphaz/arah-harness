@@ -139,6 +139,15 @@ func resultOf(c *Contract, path string, before, after mutateSnapshot, opts Mutat
 	}
 }
 
+func cloneContract(c *Contract) Contract {
+	planned := *c
+	planned.Execution.CompletionEvidence = append([]string{}, c.Execution.CompletionEvidence...)
+	planned.Result.Evidence = append([]string{}, c.Result.Evidence...)
+	planned.History = append([]HistoryEntry{}, c.History...)
+	planned.Receipts = append([]Receipt{}, c.Receipts...)
+	return planned
+}
+
 // Create builds a contract, starts execution, and optionally persists it.
 // With DryRun=true the planned contract is returned without Save/emit (path "dry-run").
 func (s *TaskService) Create(objective, area string, wc WorkClass, intent IntentType, opts MutateOptions) (*MutationResult, error) {
@@ -310,10 +319,7 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 		return resultOf(c, outPath, before, before, opts, true), nil
 	}
 	// Work on a copy so DryRun cannot mutate the store's in-memory view via shared pointers.
-	planned := *c
-	planned.Execution.CompletionEvidence = append([]string{}, c.Execution.CompletionEvidence...)
-	planned.Result.Evidence = append([]string{}, c.Result.Evidence...)
-	planned.History = append([]HistoryEntry{}, c.History...)
+	planned := cloneContract(c)
 	if IsTerminal(planned.State) {
 		return nil, planned.Complete(evidence) // immutable: never run checks for it
 	}
@@ -336,14 +342,32 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 		res.PendingChecks = checks
 		return res, nil
 	}
+	var receipts []Receipt
 	if len(checks) > 0 {
-		receipts, err := s.runChecks(&planned, checks)
+		receipts, err = s.runChecks(&planned, checks)
 		if err != nil {
 			return nil, err
 		}
-		planned.Receipts = receipts
 		payload["receipts"] = receipts
 	}
+	current, currentPath, err := s.Store.Get(taskID)
+	if err != nil {
+		return nil, err
+	}
+	if current.State == StateDone && evidenceSameSet(current, evidence) {
+		if err := s.ensureMutationEvent(ev); err != nil {
+			return nil, err
+		}
+		return resultOf(current, currentPath, before, before, opts, true), nil
+	}
+	planned = cloneContract(current)
+	if IsTerminal(planned.State) {
+		return nil, planned.Complete(evidence)
+	}
+	if err := planned.checkEvidence(evidence, s.Workspace, len(checks) > 0); err != nil {
+		return nil, err
+	}
+	planned.Receipts = receipts
 	if err := planned.Complete(evidence); err != nil {
 		return nil, err
 	}

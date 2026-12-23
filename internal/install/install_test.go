@@ -132,3 +132,43 @@ func TestIntegrateMergesSettings(t *testing.T) {
 		t.Fatal("invalid JSON must be left unchanged")
 	}
 }
+
+func TestIntegrateRejectsSymlinkedConfig(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation is not portable in this test environment")
+	}
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.json")
+	if err := os.WriteFile(outside, []byte(`{"keep":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, ".mcp.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := install.Integrate(dir, "claude"); err == nil {
+		t.Fatal("expected symlinked config rejection")
+	}
+	if got := read(t, filepath.Dir(outside), filepath.Base(outside)); got != `{"keep":true}` {
+		t.Fatalf("symlink target mutated: %s", got)
+	}
+}
+
+func TestInstallRejectsSymlinkedParent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation is not portable in this test environment")
+	}
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, ".github")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := install.Install(opts(dir)); err == nil {
+		t.Fatal("expected symlinked parent rejection")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "workflows", "agents-validate.yml")); !os.IsNotExist(err) {
+		t.Fatal("install wrote through a symlinked parent directory")
+	}
+}

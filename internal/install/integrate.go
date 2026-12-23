@@ -82,7 +82,7 @@ func object(m map[string]any, key string) (map[string]any, error) {
 
 func mergeJSON(file string, edit func(map[string]any) error) error {
 	m := map[string]any{}
-	raw, err := os.ReadFile(file)
+	raw, err := readFileNoSymlink(file)
 	if err == nil && len(strings.TrimSpace(string(raw))) > 0 {
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return fmt.Errorf("%s: %w (left unchanged)", file, err)
@@ -97,8 +97,5 @@ func mergeJSON(file string, edit func(map[string]any) error) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(file, append(out, '\n'), 0o644)
+	return writeFileNoSymlink(file, append(out, '\n'), 0o644)
 }
