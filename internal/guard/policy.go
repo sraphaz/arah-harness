@@ -189,7 +189,7 @@ func (p Policy) Assess(changes []Change, before, after Rules) Assessment {
 	}
 	created := map[string]int{}
 	for _, c := range changes {
-		if c.Added {
+		if c.Added && matches(c.Path, p.Tests) {
 			created[path.Base(c.Path)]++
 		}
 	}

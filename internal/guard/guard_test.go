@@ -275,6 +275,11 @@ func TestCI(t *testing.T) {
 		"code":          {func(r *repo) { r.write("src/a.go", "2") }, true, true},
 		"failing check": {func(r *repo) { r.write("src/a.go", "2"); r.write("state", "no") }, false, false},
 		"deleted test":  {func(r *repo) { _ = os.Remove(filepath.Join(r.dir, "src", "a_test.go")) }, false, true},
+		"deleted test, same name elsewhere": {func(r *repo) {
+			_ = os.Remove(filepath.Join(r.dir, "src", "a_test.go"))
+			r.write("notes/a_test.go.md", "x")
+			r.write("lib/other_test.go", "x")
+		}, false, true},
 		"rules off, check broken": {func(r *repo) {
 			r.write("arah.config.yaml", "guard: {mode: off}\n")
 			r.write("state", "no")
@@ -332,5 +337,16 @@ func TestDeadlineCountsAsFailure(t *testing.T) {
 	r.write("src/a.go", "2")
 	if v := r.stop(false); !strings.Contains(v.SendBack, "timed out") {
 		t.Fatalf("%+v", v)
+	}
+}
+
+func TestOnlyTestsReplaceTests(t *testing.T) {
+	p, err := guard.ParsePolicy([]byte("guard: {tests: [\"tests/**\"]}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := p.Assess([]guard.Change{{Path: "tests/index.ts", Deleted: true}, {Path: "src/index.ts", Added: true}}, nil, nil)
+	if len(a.DeletedTests) != 1 {
+		t.Fatalf("%+v", a)
 	}
 }

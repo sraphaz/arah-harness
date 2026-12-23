@@ -65,7 +65,7 @@ Mostra quantas vezes o ARAH agiu, por risco e resultado, e quantas falhas o agen
 ## Limites
 
 - **Escopo:** sem tarefa declarada, o ARAH não sabe o que foi combinado. Para isso existe [`arah task`](EXECUTION_CONTROL.md).
-- **Autoria:** mudanças suas ou de outra sessão na mesma pasta contam como da sessão atual.
+- **Autoria:** mudanças suas ou de outra sessão na mesma pasta contam como da sessão atual. Em um worktree criado no meio da sessão, commits que a branch já tinha podem entrar na conta: o ARAH prefere conferir a mais.
 - **Estado local:** um agente com shell consegue editar `.arah/local/` ou `.claude/settings.json`. O CI, com a revisão obrigatória acima, é a barreira de verdade.
 - **Teste enfraquecido:** o ARAH vê teste apagado, não teste que ficou mais fraco.
 - **Aprovação:** qualquer pessoa ou agente com permissão de escrita pode pôr o rótulo.
