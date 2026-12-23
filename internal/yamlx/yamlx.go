@@ -16,7 +16,12 @@ var bareGlob = regexp.MustCompile(`(?m)^(\s*(?:-\s+)+)(\*[^\s'"#]*)([ \t]*(?:#.*
 // Unmarshal is yaml.Unmarshal with tolerance for a BOM and unquoted leading globs.
 func Unmarshal(raw []byte, out any) error {
 	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
-	return yaml.Unmarshal(bareGlob.ReplaceAll(raw, []byte(`$1"$2"$3`)), out)
+	// Valid YAML is never touched: aliases and block text can also start with '*'.
+	var probe yaml.Node
+	if yaml.Unmarshal(raw, &probe) != nil {
+		raw = bareGlob.ReplaceAll(raw, []byte(`$1"$2"$3`))
+	}
+	return yaml.Unmarshal(raw, out)
 }
 
 // Read decodes a file.

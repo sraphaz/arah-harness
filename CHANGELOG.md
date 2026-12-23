@@ -27,6 +27,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 - **Agent Graph** — o leitor PowerShell parava no primeiro critério de aceite de cada spec;
   neste repositório, 24 de 30 testes ficavam fora do grafo
+- **Pre-commit deixava passar segredos em diffs grandes** — `grep -q` com `pipefail` transformava
+  um achado em "nenhum segredo"; projetos com o hook devem rodar `arah hooks install --force`
 - **Globs sem aspas** (`- **/api/**`) são aceitos também pelo CLI Go
 
 ## [0.6.0] - 2026-12-23

@@ -255,8 +255,8 @@ var specFields = []string{"id", "title", "status"}
 func (r Repo) ValidateSpecs() Step {
 	s := Step{Name: "specs"}
 	if !r.exists("docs/specs") {
-		s.Status, s.Detail = StepSkipped, "docs/specs does not exist"
-		return s
+		s.fail("docs/specs does not exist; run `arah install`")
+		return s.done("")
 	}
 	count := 0
 	specs, bad, err := r.specs()

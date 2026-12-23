@@ -166,7 +166,7 @@ func (r Repo) runTests(area string, out io.Writer) error {
 		return err
 	}
 	if area == "" {
-		area = "all"
+		area = "backend" // same default as invoke-skill.ps1
 	}
 	areas := []string{area}
 	if area == "all" && cfg.Tests["all"] == "" {
@@ -182,7 +182,11 @@ func (r Repo) runTests(area string, out io.Writer) error {
 		fmt.Fprintf(out, "Running (%s): %s\n", a, line)
 		argv := []string{"sh", "-c", line}
 		if runtime.GOOS == "windows" {
-			argv = []string{"powershell", "-NoProfile", "-Command", line + "; exit $LASTEXITCODE"}
+			// Windows PowerShell 5.1 has no &&, so it is not an option here.
+			argv = []string{"cmd", "/C", line}
+			if p, err := exec.LookPath("pwsh"); err == nil {
+				argv = []string{p, "-NoProfile", "-Command", line + "; exit $LASTEXITCODE"}
+			}
 		}
 		if err := r.run(out, argv); err != nil {
 			return err
@@ -287,11 +291,12 @@ func (r Repo) depAudit() Step {
 	return s
 }
 
+// Same patterns as run-gates.ps1.
 var secretRes = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)\bapi_key\s*=\s*['"]?[^\s'"$]{8,}`),
-	regexp.MustCompile(`(?i)\bpassword\s*=\s*['"][^'"]+`),
-	regexp.MustCompile(`(?i)\bsecret\s*=\s*['"][^'"]+`),
-	regexp.MustCompile(`\b(?:ghp_|sk-|AKIA)[A-Za-z0-9]{16,}`),
+	regexp.MustCompile(`(?i)api_key\s*=`),
+	regexp.MustCompile(`(?i)password\s*=\s*['"][^'"]+`),
+	regexp.MustCompile(`(?i)secret\s*=\s*['"]`),
+	regexp.MustCompile(`(?i)(?:ghp_|sk-|AKIA)[A-Za-z0-9]{16,}`),
 }
 
 func looksSecret(line string) bool {
@@ -332,8 +337,8 @@ func (r Repo) secretScan(base string) Step {
 			}
 		}
 	}
-	files, _ := git("ls-files", "--", "docs/_meta/runs", ".arah")
-	for _, f := range strings.Fields(files) {
+	files, _ := git("ls-files", "-z", "--", "docs/_meta/runs", ".arah")
+	for _, f := range strings.Split(strings.TrimSuffix(files, "\x00"), "\x00") {
 		raw, err := os.ReadFile(r.path(f))
 		if err != nil {
 			continue

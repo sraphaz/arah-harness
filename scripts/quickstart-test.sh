@@ -46,13 +46,19 @@ arah task timeline -task-id "$id"
 # Configuração de agentes, sem PowerShell.
 arah sync-check
 arah domain sync
-arah domain sync | (! grep -E "^(wrote|would)") # a segunda vez não muda nada
+if arah domain sync | grep "^wrote"; then echo "FAIL: second domain sync changed files"; exit 1; fi
 arah export-graph
 arah validate
 arah hooks install
 git -c user.name=t -c user.email=t@example.com add -A
 git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "pre-commit aprova"
 arah gates qa
+
+# O hook barra um segredo mesmo no início de um diff grande.
+{ echo 'token = "abcdefghijklmnop1234"'; seq 1 100000; } > src/leak.txt
+git add src/leak.txt
+if git -c user.name=t -c user.email=t@example.com commit -qm leak; then echo "FAIL: committed a secret"; exit 1; fi
+git rm -q --cached src/leak.txt && rm src/leak.txt
 
 # Sem comando de teste, "nada verificado" não pode parecer sucesso.
 code=0; arah skill run run-tests || code=$?
