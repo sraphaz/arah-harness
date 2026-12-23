@@ -208,6 +208,12 @@ func TestSubfolderAndNoGit(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, []string{"../b/y.go", "x.go"}) {
 		t.Fatalf("%v %v", got, err)
 	}
+	w.git("config", "diff.relative", "true") // must not hide files outside the subfolder
+	w.git("commit", "-qam", "both")
+	got, err = sub.ChangedSince(base)
+	if err != nil || !reflect.DeepEqual(got, []string{"../b/y.go", "x.go"}) {
+		t.Fatalf("committed: %v %v", got, err)
+	}
 	if b, err := workspace.New(t.TempDir()).Baseline(); b != nil || err != nil {
 		t.Fatalf("%v %v", b, err)
 	}
