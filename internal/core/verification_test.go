@@ -187,6 +187,24 @@ func TestBlockDuringChecksWins(t *testing.T) {
 	}
 }
 
+func TestConcurrentCompletionIsIdempotent(t *testing.T) {
+	svc := testSvc(t)
+	v := &blockingVerifier{fakeVerifier: fakeVerifier{exit: map[string]int{"test": 0}}}
+	svc.Verifier = v
+	id := newTask(t, svc, "test")
+	ev := []string{"backend/a.go"}
+	v.during = func() {
+		v.during = func() {}
+		if _, err := svc.Complete(id, ev, core.MutateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := svc.Complete(id, ev, core.MutateOptions{})
+	if err != nil || !res.Idempotent {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
 func TestPathInScope(t *testing.T) {
 	for _, tc := range []struct {
 		file, pattern string

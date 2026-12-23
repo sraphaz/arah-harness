@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/sraphaz/arah-harness/internal/kernel"
 )
 
 // Integrate registers the MCP server (and, for Claude Code, session hooks) in the
@@ -81,7 +83,7 @@ func object(m map[string]any, key string) (map[string]any, error) {
 }
 
 func mergeJSON(target, rel string, edit func(map[string]any) error) error {
-	if err := noSymlink(target, rel); err != nil {
+	if err := kernel.NoSymlink(target, rel); err != nil {
 		return err
 	}
 	file := filepath.Join(target, filepath.FromSlash(rel))

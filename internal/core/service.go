@@ -342,9 +342,13 @@ func (s *TaskService) Complete(taskID string, evidence []string, opts MutateOpti
 			return nil, err
 		}
 		// Checks can take minutes: someone may have blocked the task meanwhile.
-		fresh, _, err := s.Store.Get(taskID)
+		fresh, freshPath, err := s.Store.Get(taskID)
 		if err != nil {
 			return nil, err
+		}
+		if fresh.State == StateDone && evidenceSameSet(fresh, evidence) {
+			snap := snapContract(fresh) // another caller finished it with the same evidence
+			return resultOf(fresh, freshPath, snap, snap, opts, true), nil
 		}
 		if IsTerminal(fresh.State) {
 			return nil, fresh.Complete(evidence)

@@ -143,8 +143,9 @@ func TestIntegrateMergesSettings(t *testing.T) {
 
 func TestRefusesSymlinks(t *testing.T) {
 	outside := t.TempDir()
-	for _, link := range []string{".github", ".agents", ".gitignore"} {
+	for _, link := range []string{".github", ".agents", ".gitignore", "scripts/agents"} {
 		dir := t.TempDir()
+		_ = os.MkdirAll(filepath.Dir(filepath.Join(dir, link)), 0o755)
 		if err := os.Symlink(outside, filepath.Join(dir, link)); err != nil {
 			t.Skip("symlinks not available")
 		}

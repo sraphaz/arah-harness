@@ -63,32 +63,6 @@ func prepare(o *Options) error {
 	if !projectName.MatchString(o.Name) {
 		return fmt.Errorf("project name has characters that are not allowed in arah.config.yaml")
 	}
-	// kernel.Install checks only the final file, so refuse linked folders up front.
-	for _, d := range []string{".agents", ".skills", ".cursor", ".arah", "scripts"} {
-		if err := noSymlink(o.Target, d); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// noSymlink fails when rel, or any folder on the way to it, is a symbolic link:
-// writing through it could change files outside the repository.
-func noSymlink(root, rel string) error {
-	p := root
-	for _, seg := range strings.Split(path.Clean(filepath.ToSlash(rel)), "/") {
-		p = filepath.Join(p, seg)
-		fi, err := os.Lstat(p)
-		if os.IsNotExist(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if fi.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("refusing to write through symlink: %s", rel)
-		}
-	}
 	return nil
 }
 
@@ -205,7 +179,7 @@ func portableHooks(file string, rep *Report) error {
 
 func (o Options) write(rep *Report, rel string, raw []byte, overwrite bool) error {
 	dst := filepath.Join(o.Target, filepath.FromSlash(rel))
-	if err := noSymlink(o.Target, rel); err != nil {
+	if err := kernel.NoSymlink(o.Target, rel); err != nil {
 		return err
 	}
 	if _, err := os.Lstat(dst); err == nil {
@@ -230,7 +204,7 @@ func (o Options) finish(rep *Report) error {
 	if err := o.write(rep, ".arah-version", []byte(pin), true); err != nil {
 		return err
 	}
-	if err := noSymlink(o.Target, ".gitignore"); err != nil {
+	if err := kernel.NoSymlink(o.Target, ".gitignore"); err != nil {
 		return err
 	}
 	gi := filepath.Join(o.Target, ".gitignore")

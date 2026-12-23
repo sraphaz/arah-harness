@@ -229,6 +229,26 @@ func windowsVolumePrefix(slashName string) bool {
 	return strings.HasPrefix(slashName, "//")
 }
 
+// NoSymlink fails when rel, or any folder on the way to it, is a symbolic link:
+// writing through it could change files outside the repository.
+func NoSymlink(root, rel string) error {
+	p := root
+	for _, seg := range strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/") {
+		p = filepath.Join(p, seg)
+		fi, err := os.Lstat(p)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing to write through symlink: %s", rel)
+		}
+	}
+	return nil
+}
+
 type installItem struct {
 	dest    string
 	body    []byte
@@ -263,6 +283,9 @@ func Install(target string, zipData []byte, opts InstallOptions) (int, error) {
 		dest, err := joinUnderTarget(target, name)
 		if err != nil {
 			return 0, err
+		}
+		if err := NoSymlink(target, name); err != nil {
+			return 0, fmt.Errorf("kernel install: %w", err)
 		}
 		item := installItem{dest: dest}
 		fi, lerr := os.Lstat(dest)
