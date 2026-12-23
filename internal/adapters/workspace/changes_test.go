@@ -212,3 +212,20 @@ func TestSubfolderAndNoGit(t *testing.T) {
 		t.Fatalf("%v %v", b, err)
 	}
 }
+
+func TestSubfolderCommittedChangesIgnoreDiffRelative(t *testing.T) {
+	w, _ := gitTree(t)
+	w.git("config", "diff.relative", "true")
+	sub := workspace.New(filepath.Join(w.root, "a"))
+	base, err := sub.Baseline()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.write("b/y.go", "2")
+	w.git("add", "b/y.go")
+	w.git("commit", "-qm", "outside subfolder")
+	got, err := sub.ChangedSince(base)
+	if err != nil || !reflect.DeepEqual(got, []string{"../b/y.go"}) {
+		t.Fatalf("%v %v", got, err)
+	}
+}

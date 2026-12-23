@@ -145,7 +145,7 @@ func (r *Repo) committedSince(base string) ([]string, error) {
 	if head == "" || head == base {
 		return nil, nil
 	}
-	args := []string{"log", "--format=", "--name-only", "-z", "--no-merges", "--no-renames", "HEAD"}
+	args := []string{"log", "--format=", "--name-only", "-z", "--no-merges", "--no-renames", "--no-relative", "HEAD"}
 	if base != "" {
 		args = append(args, "^"+base)
 	}
@@ -162,7 +162,7 @@ func (r *Repo) committedSince(base string) ([]string, error) {
 	// the content the task started from. Only a real difference counts.
 	var differs map[string]bool
 	if base != "" {
-		now, err := r.gitZ("diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--")
+		now, err := r.gitZ("diff", "--name-only", "-z", "--no-renames", "--no-relative", base, "HEAD", "--")
 		if err != nil {
 			return nil, err
 		}
